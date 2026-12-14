@@ -1,13 +1,13 @@
 {
-  "version": "3.1.124",
+  "version": "3.1.125",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.124/com.webosflux.xuptertv.fidelity_3.1.124_all.ipk",
-  "sha256": "0cc7d80b9bc3e9af613c721037d2be4af5290dbafe2073da54231d8792208f60",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.125/com.webosflux.xuptertv.fidelity_3.1.125_all.ipk",
+  "sha256": "8cac3a7e5baa6d375684f425650aab132a5aeb47332e6b562d275e1ba5963196",
   "builds": {
-    "3.1.124": "c89a620a1786f9a2207811fc10e185113496ef6c1d896bbe5198dd86c7cfb310"
+    "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6"
   },
-  "changelog": "v3.1.124: verificacion de integridad del build. El servicio calcula el sha256 del app.js realmente instalado en la TV y la app lo compara con el valor oficial publicado en este version.json; el diagnostico de Modo Fluido ahora indica OFICIAL, MODIFICADO o no verificable. Sirve para detectar IPK reempaquetados por terceros que usan el identificador del paquete. No afecta a la reproduccion. Incluye v3.1.123, 3.1.122, 3.1.121, 3.1.120, 3.1.118 y 3.1.117.",
+  "changelog": "v3.1.125: marca de agua de distribucion. tools/build-ipk.ps1 acepta -Channel <id> y graba un identificador legible dentro del IPK; el diagnostico de Modo Fluido muestra 'Canal del build: <id> (<fecha>)'. Sirve para saber de que copia salio un IPK reempaquetado por terceros: el canal viaja dentro del paquete y un port que borre el archivo se delata como 'desconocido'. Incluye v3.1.124 (verificacion de integridad del build), 3.1.123, 3.1.122, 3.1.121, 3.1.120, 3.1.118 y 3.1.117.",
   "releaseDate": "2026-12-14",
   "releasedAt": "2026-12-14T00:00:00Z"
 }

@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.124";
+  var APP_VERSION = "3.1.125";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -5068,6 +5068,11 @@
      instalado y la app lo compara con el valor oficial publicado en
      version.json. Detecta builds modificados o reempaquetados por terceros. */
   function xBuildIntegrityLines(lines, done) {
+    /* v3.1.125 — Marca de agua: el canal se inyecta al empaquetar. Un IPK
+       reempaquetado que borre build-channel.js se delata como "desconocido". */
+    var bch = (window.__XUPER_BUILD && window.__XUPER_BUILD.channel) || "desconocido";
+    var bdate = (window.__XUPER_BUILD && window.__XUPER_BUILD.built) || "";
+    lines.push("Canal del build: " + bch + (bdate ? " (" + bdate + ")" : ""));
     var finish = function () {
       try {
         done && done();
