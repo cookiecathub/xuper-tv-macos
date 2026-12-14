@@ -9,7 +9,8 @@
 #   powershell -ExecutionPolicy Bypass -File tools/build-ipk.ps1
 #   powershell -ExecutionPolicy Bypass -File tools/build-ipk.ps1 -Out dist-test
 param(
-    [string]$Out = 'dist'
+    [string]$Out = 'dist',
+    [string]$Channel = 'oficial'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -34,7 +35,23 @@ if ($svcInfo.version -ne $version) {
 }
 
 Push-Location $root
+$channelFile = Join-Path $app 'js\build-channel.js'
+$channelDefault = @'
+/* Canal del build (marca de agua de distribución).
+   tools/build-ipk.ps1 -Channel <id> sobrescribe este archivo antes de
+   empaquetar; al terminar lo restaura al valor por defecto. Si un IPK
+   reempaquetado por terceros lo borra, la app muestra "desconocido", que ya
+   es una señal. No editar a mano. */
+window.__XUPER_BUILD = { channel: "oficial", built: "" };
+'@
+$channelSafe = ($Channel -replace '[^A-Za-z0-9._-]', '')
+if (-not $channelSafe) { $channelSafe = 'oficial' }
 try {
+    $built = Get-Date -Format 'yyyy-MM-dd'
+    $channelJs = '/* Marca de agua de distribución generada por tools/build-ipk.ps1. */' + "`n" +
+        'window.__XUPER_BUILD = { channel: "' + $channelSafe + '", built: "' + $built + '" };' + "`n"
+    Set-Content -Path $channelFile -Value $channelJs -NoNewline -Encoding UTF8
+    Write-Host "Canal del build: $channelSafe ($built)"
     ares-package $app $svc -o $Out -e shots -e '*.md'
     if ($LASTEXITCODE -ne 0) { throw "ares-package falló con código $LASTEXITCODE" }
 
@@ -51,5 +68,6 @@ try {
     Write-Host "Tamaño: $($file.Length) bytes"
     Write-Host "SHA256: $hash"
 } finally {
+    try { Set-Content -Path $channelFile -Value $channelDefault -NoNewline -Encoding UTF8 } catch { }
     Pop-Location
 }

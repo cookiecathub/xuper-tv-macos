@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.123";
+  var APP_VERSION = "3.1.125";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -5064,6 +5064,69 @@
     }
     openDonationsDialog();
   }
+  /* v3.1.124 — Integridad del build: el servicio calcula el sha256 del app.js
+     instalado y la app lo compara con el valor oficial publicado en
+     version.json. Detecta builds modificados o reempaquetados por terceros. */
+  function xBuildIntegrityLines(lines, done) {
+    /* v3.1.125 — Marca de agua: el canal se inyecta al empaquetar. Un IPK
+       reempaquetado que borre build-channel.js se delata como "desconocido". */
+    var bch = (window.__XUPER_BUILD && window.__XUPER_BUILD.channel) || "desconocido";
+    var bdate = (window.__XUPER_BUILD && window.__XUPER_BUILD.built) || "";
+    lines.push("Canal del build: " + bch + (bdate ? " (" + bdate + ")" : ""));
+    var finish = function () {
+      try {
+        done && done();
+      } catch (e) { }
+    };
+    P(
+      "integrity",
+      {},
+      function (err, d) {
+        if (err || !d || !d.returnValue || !d.digest) {
+          lines.push(
+            "Integridad del build: no verificable" +
+            (err ? " (" + Ka(err) + ")" : " (servicio sin respuesta)")
+          );
+          return finish();
+        }
+        var local = String(d.digest);
+        lines.push(
+          "Build app.js: sha256 " +
+          local.slice(0, 16) +
+          "… | " +
+          (d.bytes || 0) +
+          " bytes"
+        );
+        na(0, function (e2, meta) {
+          if (e2 || !meta || !meta.builds) {
+            lines.push(
+              "Integridad del build: sin referencia oficial (sin conexion)"
+            );
+            return finish();
+          }
+          var expected = meta.builds[APP_VERSION];
+          if (!expected) {
+            lines.push(
+              "Integridad del build: sin registro publicado para esta version (no verificable)"
+            );
+          } else if (
+            String(expected).toLowerCase() === local.toLowerCase()
+          ) {
+            lines.push(
+              "Integridad del build: OFICIAL (coincide con el release publicado)"
+            );
+          } else {
+            lines.push(
+              "Integridad del build: MODIFICADO - no es un build oficial de XuperTV"
+            );
+          }
+          finish();
+        });
+      },
+      8e3
+    );
+  }
+
   function scheduleStartNotices() {
     /* Primero el canal oficial; recién al cerrarlo se ofrece el aviso de
        donaciones. Si Telegram ya se vio, las donaciones salen directo. */
@@ -9002,17 +9065,19 @@
                     );
                   }
                 }
-                lines.push("");
-                lines.push(
-                  "Foto de esta pantalla = lo que necesito para ver por que no arranca."
-                );
-                var box = e("div", "dg-report", lines.join("\n"));
-                while (l.firstChild) l.removeChild(l.firstChild);
-                (l.appendChild(box),
-                  (o.className = "dg-summary ok"),
-                  (o.textContent =
-                    "Diagnostico de Modo Fluido listo. Toma una foto de esta pantalla."),
-                  rt(qs));
+                xBuildIntegrityLines(lines, function () {
+                  lines.push("");
+                  lines.push(
+                    "Foto de esta pantalla = lo que necesito para ver por que no arranca."
+                  );
+                  var box = e("div", "dg-report", lines.join("\n"));
+                  while (l.firstChild) l.removeChild(l.firstChild);
+                  (l.appendChild(box),
+                    (o.className = "dg-summary ok"),
+                    (o.textContent =
+                      "Diagnostico de Modo Fluido listo. Toma una foto de esta pantalla."),
+                    rt(qs));
+                });
               },
               12e3
             );
