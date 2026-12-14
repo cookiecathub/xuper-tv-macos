@@ -26,6 +26,7 @@ var magis = loadModule("./magis"),
   updater = loadModule("./updater"),
   tvplus = loadModule("./tvplus"),
   devmode = loadModule("./devmode"),
+  integrity = loadModule("./integrity"),
   liveLogRing = [];
 try {
   var savedProxy = JSON.parse(fs.readFileSync("/tmp/xuper-proxy.json", "utf8"));
@@ -396,6 +397,21 @@ function startHttpApi() {
     }, null),
   });
 }),
+  /* Integridad del paquete: hash del app.js instalado para que la app lo
+     compare con el valor oficial publicado en version.json. */
+  service.register("integrity", function (e) {
+    var out;
+    try {
+      out = integrity
+        ? integrity.report()
+        : { returnValue: !1, errorText: "modulo integrity no cargado" };
+    } catch (err) {
+      out = { returnValue: !1, errorText: (err && err.message) || String(err) };
+    }
+    try {
+      e.respond(out);
+    } catch (err) {}
+  }),
   service.register("setProxy", function (e) {
     if (needModule(e, upstream, "./upstream")) {
       var r = e.payload || {},

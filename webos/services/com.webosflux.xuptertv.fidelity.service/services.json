@@ -7,6 +7,7 @@
       "description": "Magis portal client (anonymous session), catalog, search, detail and VOD resolve",
       "commands": [
         { "name": "ping", "public": false },
+        { "name": "integrity", "public": false },
         { "name": "setProxy", "public": false },
         { "name": "keepAlive", "public": false },
         { "name": "heartbeat", "public": false },

@@ -1,10 +1,13 @@
 {
-  "version": "3.1.123",
+  "version": "3.1.124",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.123/com.webosflux.xuptertv.fidelity_3.1.123_all.ipk",
-  "sha256": "331674b047947780d8c2d1dcf82b6724a0fabfae813414575df9434d782d82ad",
-  "changelog": "v3.1.123: Modo Fluido deja de interrumpirse solo. En varias TVs los contadores del decodificador informan 0 cuadros aunque la imagen se vea perfecta; con Modo Fluido elegido a mano, la v3.1.122 hacia un reintento automatico de contenedor que cortaba una reproduccion sana y la dejaba en 'Conectando' con readyState 0. Ahora, si el modo lo eligio el espectador, esos contadores no disparan ninguna recarga: la reproduccion sigue sin interrupciones. La red de seguridad de arranque (15 s) se mantiene. Ademas la telemetria muestra el contenedor real del relay (MPEG-TS o fMP4) en lugar de una etiqueta fija, y el diagnostico informa la version de webOS detectada y el contenedor previsto. Incluye v3.1.122, 3.1.121, 3.1.120, 3.1.118 y 3.1.117.",
-  "releaseDate": "2026-12-11",
-  "releasedAt": "2026-12-11T00:00:00Z"
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.124/com.webosflux.xuptertv.fidelity_3.1.124_all.ipk",
+  "sha256": "0cc7d80b9bc3e9af613c721037d2be4af5290dbafe2073da54231d8792208f60",
+  "builds": {
+    "3.1.124": "c89a620a1786f9a2207811fc10e185113496ef6c1d896bbe5198dd86c7cfb310"
+  },
+  "changelog": "v3.1.124: verificacion de integridad del build. El servicio calcula el sha256 del app.js realmente instalado en la TV y la app lo compara con el valor oficial publicado en este version.json; el diagnostico de Modo Fluido ahora indica OFICIAL, MODIFICADO o no verificable. Sirve para detectar IPK reempaquetados por terceros que usan el identificador del paquete. No afecta a la reproduccion. Incluye v3.1.123, 3.1.122, 3.1.121, 3.1.120, 3.1.118 y 3.1.117.",
+  "releaseDate": "2026-12-14",
+  "releasedAt": "2026-12-14T00:00:00Z"
 }
