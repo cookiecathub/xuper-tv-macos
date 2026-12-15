@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.127";
+  var APP_VERSION = "3.1.128";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -11476,7 +11476,34 @@
     autoNextAt = 0,
     /* Clave del capítulo para el que ya se pidió la lista de la temporada
        actual. Evita bucles cuando el portal devuelve la temporada vacía. */
-    autoNextFetchKey = "";
+    autoNextFetchKey = "",
+    /* Momento del último auto-avance real. Impide que una serie encadene
+       capítulos uno tras otro si el "final" se detecta mal apenas arranca
+       (duración del portal equivocada o posición heredada del capítulo
+       anterior). */
+    autoNextGlobalAt = 0;
+
+  function autoNextAllowed() {
+    if (autoNextGlobalAt && Date.now() - autoNextGlobalAt < 45000) {
+      console.warn(
+        "[vod] auto-avance bloqueado: se cambió de capítulo hace " +
+          Math.round((Date.now() - autoNextGlobalAt) / 1000) +
+          "s"
+      );
+      jr("Esperá unos segundos para cambiar de capítulo");
+      /* Si el capítulo recién abierto ya terminó, no se deja la pantalla
+         trabada: se vuelve a su principio para que el espectador lo vea. */
+      try {
+        if (xe && (xe.ended || ((xe.duration || 0) > 60 && (Number(xe.currentTime) || 0) >= xe.duration - 2))) {
+          xe.currentTime = 0;
+          xe.play();
+        }
+      } catch (e) { }
+      return false;
+    }
+    autoNextGlobalAt = Date.now();
+    return true;
+  }
   /* Guardián de fin de capítulo. El portal puede informar una duración
      distinta de la del archivo real (redondeada, de la serie completa o en
      milisegundos) y, al compararla con la posición, el "ended" legítimo
@@ -11491,7 +11518,12 @@
      variable de sesión sobrevivía al cambio de episodio y el capítulo nuevo
      arrancaba en la posición del anterior. */
   var resumePositionEpisodeTag = "",
-    resumePositionEpisodeNumber = "";
+    resumePositionEpisodeNumber = "",
+    /* ¿La posición guardada trae id de capítulo? Si lo trae, el id manda y el
+       número NO alcanza para darla por buena: hay portales que repiten el
+       mismo número en todos los capítulos y eso hacía que el capítulo nuevo
+       heredara la posición del anterior (y encadenara auto-avances). */
+    resumePositionHadId = false;
   function episodeResumeTag(ep) {
     if (ep && ep.id != null && ep.id !== "") return String(ep.id);
     if (ep && ep.number != null && ep.number !== "") return "n" + String(ep.number);
@@ -11500,6 +11532,7 @@
   function setResumePosition(pos, ep) {
     X.resumePosition = pos;
     resumePositionEpisodeTag = episodeResumeTag(ep);
+    resumePositionHadId = !!(ep && ep.id != null && ep.id !== "");
     /* El portal puede devolver el id del capítulo como número en un payload y
        como texto en otro. Se guarda también el número para no confundir el
        mismo capítulo con uno distinto y descartar la reanudación. */
@@ -11520,6 +11553,8 @@
       return true;
     return (
       !!resumePositionEpisodeNumber &&
+      /* El número solo decide cuando a algún lado le falta el id. */
+      (!resumePositionHadId || !(ep && ep.id != null && ep.id !== "")) &&
       ep.number != null &&
       ep.number !== "" &&
       resumePositionEpisodeNumber === "n" + String(ep.number)
@@ -11664,6 +11699,7 @@
     autoNextKey = episodeKey;
     autoNextAt = Date.now();
     if (next >= 0) {
+      if (!autoNextAllowed()) return;
       showLoadingBackdrop(e, "El siguiente capítulo se está<br>cargando...");
       $n(e, list[next]);
       return;
@@ -11676,6 +11712,7 @@
       Gn();
       return;
     }
+    if (!autoNextAllowed()) return;
     showLoadingBackdrop(e, "El siguiente capítulo se está<br>cargando...");
     var previous = current;
     Hn(e, season, function (episodes) {
@@ -14117,12 +14154,19 @@
             resumeOwnedBy(X.playerEpisode)
           ) {
             var resumeAt = Math.floor(Number(X.resumePosition) || 0);
+            /* Nunca reanudar pegados al final: si la duración conocida dice que
+               quedan menos de 20 s, se arranca desde el principio en lugar de
+               terminar al instante y encadenar el capítulo siguiente. */
+            var resumeDur = Hr();
+            if (resumeDur > 60 && resumeAt >= resumeDur - 20) resumeAt = 0;
             setResumePosition(0, null);
-            vodResumeSeekAt = resumeAt;
-            try {
-              xe.currentTime = resumeAt;
-              jr("Reanudando desde " + ai(resumeAt) + "…");
-            } catch (e) { }
+            if (resumeAt > 3) {
+              vodResumeSeekAt = resumeAt;
+              try {
+                xe.currentTime = resumeAt;
+                jr("Reanudando desde " + ai(resumeAt) + "…");
+              } catch (e) { }
+            }
           }
           if ("vod" === X.playerMode) {
             var a = br ? Cr : xe.currentTime || 0;
@@ -14563,6 +14607,20 @@
                   ) {
                     var anKnown = isFinite(xe.duration) && xe.duration > 0,
                       anDur = Hr();
+                    /* En una serie, el fin del capítulo solo se mide con la
+                       duración del PROPIO capítulo. Usar la del título (la de
+                       la serie o la del primer capítulo) hacía que el final se
+                       detectara antes de tiempo y que la app encadenara
+                       capítulos uno tras otro. */
+                    if (
+                      x(X.playerItem) &&
+                      !(
+                        X.playerEpisode &&
+                        X.playerEpisode.duration &&
+                        ii(X.playerEpisode.duration)
+                      )
+                    )
+                      anDur = 0;
                     if (!anKnown && anDur > 60) {
                       var anCur = br
                         ? Cr + (xe.currentTime || 0)
@@ -14694,6 +14752,8 @@
                 !sameEp &&
                 entryEpNum != null &&
                 entryEpNum !== "" &&
+                /* El id manda: el número solo decide si a algún lado le falta. */
+                (!entryEpId || !(curEp && curEp.id != null && curEp.id !== "")) &&
                 curEp &&
                 curEp.number != null
               )
