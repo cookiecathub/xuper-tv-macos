@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.128";
+  var APP_VERSION = "3.1.129";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -11616,9 +11616,19 @@
         episodeTag = "n" + String(currentEpisode.number);
     }
     var episodeKey = String(e.id || "") + "|" + episodeTag;
-    /* Un "ended" en los primeros segundos es una conexión cortada, no el
-       final. Se reintenta una sola vez; nunca se repite el capítulo entero. */
-    if (cur > 0 && cur < 60 && prematureEndKey !== episodeKey) {
+    /* Un "ended" antes del final conocido es una conexión cortada, no el
+       final. Antes solo se miraban los primeros 60 s: en Modo Fluido el relay
+       puede cortar el fMP4 más tarde (o arrancar con un start= heredado) y la
+       app lo tomaba como fin de capítulo, saltando al siguiente una y otra
+       vez. Ahora, si la duración conocida dice que todavía falta metraje, se
+       reconecta el capítulo actual. Se reintenta una sola vez por capítulo;
+       nunca se repite el capítulo entero. */
+    var endKnown = Hr();
+    if (
+      cur > 0 &&
+      (cur < 60 || (endKnown > 60 && cur < endKnown - 5)) &&
+      prematureEndKey !== episodeKey
+    ) {
       prematureEndKey = episodeKey;
       setResumePosition(Math.floor(cur), X.playerEpisode);
       console.warn(
@@ -14935,6 +14945,12 @@
           s = Math.floor(Number(X.resumePosition) || 0);
         /* Nunca se adjunta start= con una posición que pertenece a otro capítulo. */
         if (!resumeOwnedBy(X.playerEpisode)) s = 0;
+        /* Tampoco se arranca el relay pegado al final: con un start= que cae
+           en los últimos segundos (o más allá del final del capítulo) el fMP4
+           termina al instante y la app lo interpreta como fin de capítulo,
+           encadenando el siguiente. */
+        var smoothDur = Hr();
+        if (s > 3 && smoothDur > 60 && s >= smoothDur - 20) s = 0;
         if (/127\.0\.0\.1:8787\/s\//.test(o)) {
           /* Si el vigilante de tirones pidió audio transcodificado, la URL
              lleva aac=1 desde el primer arranque de esa reapertura. */
