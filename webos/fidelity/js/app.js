@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.125";
+  var APP_VERSION = "3.1.127";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -10464,10 +10464,17 @@
     if (t && e && String(t.id) === String(e.id)) {
       setResumePosition(Math.max(0, Number(t.position) || 0), {
         id: t.episodeId,
+        number: t.episodeNumber,
       });
       if (!(t.episodeId && e.episodes)) return;
       for (var a = 0; a < e.episodes.length; a++)
-        if (String(e.episodes[a].id) === t.episodeId)
+        if (
+          String(e.episodes[a].id) === String(t.episodeId) ||
+          (t.episodeNumber != null &&
+            t.episodeNumber !== "" &&
+            e.episodes[a].number != null &&
+            String(e.episodes[a].number) === String(t.episodeNumber))
+        )
           return (
             (X.detailEpisode = e.episodes[a]),
             void (X.playerEpisode = e.episodes[a])
@@ -11466,7 +11473,10 @@
       (ke.classList.remove("is-active"), (ke.style.backgroundImage = "")));
   }
   var autoNextKey = "",
-    autoNextAt = 0;
+    autoNextAt = 0,
+    /* Clave del capítulo para el que ya se pidió la lista de la temporada
+       actual. Evita bucles cuando el portal devuelve la temporada vacía. */
+    autoNextFetchKey = "";
   /* Guardián de fin de capítulo. El portal puede informar una duración
      distinta de la del archivo real (redondeada, de la serie completa o en
      milisegundos) y, al compararla con la posición, el "ended" legítimo
@@ -11480,7 +11490,8 @@
      pertenece al mismo capítulo que se está abriendo. Sin este dueño, la
      variable de sesión sobrevivía al cambio de episodio y el capítulo nuevo
      arrancaba en la posición del anterior. */
-  var resumePositionEpisodeTag = "";
+  var resumePositionEpisodeTag = "",
+    resumePositionEpisodeNumber = "";
   function episodeResumeTag(ep) {
     if (ep && ep.id != null && ep.id !== "") return String(ep.id);
     if (ep && ep.number != null && ep.number !== "") return "n" + String(ep.number);
@@ -11489,21 +11500,61 @@
   function setResumePosition(pos, ep) {
     X.resumePosition = pos;
     resumePositionEpisodeTag = episodeResumeTag(ep);
+    /* El portal puede devolver el id del capítulo como número en un payload y
+       como texto en otro. Se guarda también el número para no confundir el
+       mismo capítulo con uno distinto y descartar la reanudación. */
+    resumePositionEpisodeNumber =
+      ep && ep.number != null && ep.number !== "" ? "n" + String(ep.number) : "";
   }
   /* Una posición guardada solo es válida si no tiene dueño (películas) o si
-     su dueño coincide con el capítulo actual. */
+     su dueño coincide con el capítulo actual, por id o por número. */
   function resumeOwnedBy(ep) {
-    return (
-      !resumePositionEpisodeTag ||
+    if (!resumePositionEpisodeTag && !resumePositionEpisodeNumber) return true;
+    /* Sin capítulo en el reproductor (película) no hay con qué comparar: se
+       acepta la posición guardada en lugar de descartarla. */
+    if (!ep) return true;
+    if (
+      resumePositionEpisodeTag &&
       resumePositionEpisodeTag === episodeResumeTag(ep)
+    )
+      return true;
+    return (
+      !!resumePositionEpisodeNumber &&
+      ep.number != null &&
+      ep.number !== "" &&
+      resumePositionEpisodeNumber === "n" + String(ep.number)
     );
   }
   /* Si el capítulo que se abre no es el dueño de la posición guardada, se
      descarta antes de reproducir. */
   function resetResumeForEpisode(ep) {
-    if (resumePositionEpisodeTag !== episodeResumeTag(ep)) {
+    if (!resumeOwnedBy(ep)) {
       setResumePosition(0, null);
     }
+  }
+  /* Verificación del seek de reanudación. En el reproductor nativo de webOS el
+     primer currentTime se ignora a veces y la película arranca en 0; se
+     reintenta un par de veces antes de rendirse, sin borrar la posición antes
+     de comprobar que el seek se aplicó. */
+  var vodResumeSeekAt = 0,
+    vodResumeSeekTries = 0;
+  function vodResumeSeekCheck() {
+    if (!(vodResumeSeekAt > 3)) return;
+    if (!xe) {
+      vodResumeSeekAt = 0;
+      vodResumeSeekTries = 0;
+      return;
+    }
+    var cur = Number(xe.currentTime) || 0;
+    if (cur >= 3 || vodResumeSeekTries >= 2) {
+      vodResumeSeekAt = 0;
+      vodResumeSeekTries = 0;
+      return;
+    }
+    vodResumeSeekTries++;
+    try {
+      xe.currentTime = vodResumeSeekAt;
+    } catch (e) { }
   }
   function sameEpisode(a, b) {
     if (!a) return true;
@@ -11555,28 +11606,44 @@
       jr("No se pudo avanzar al siguiente capítulo");
       return;
     }
-    /* Si el capítulo actual no aparece en la lista (ids que llegan como
-       número en un payload y como texto en otro), el auto-avance se quedaba
-       en silencio. Se compara como texto con guarda de undefined y se
-       avisa al espectador si de verdad no hay forma de ubicarlo. */
-    var list = (function (e) {
-      var t = Vn(e),
-        a = t[X.playerSeasonIndex] || t[0];
-      return a
-        ? a.id === (e.seasonId || e.id) && e.episodes && e.episodes.length
-          ? e.episodes
-          : a._episodes || []
-        : [];
-    })(e);
-    if (!list.length && e.episodes && e.episodes.length) list = e.episodes;
-    var current = X.playerEpisode,
+    /* El capítulo actual puede estar en la lista que trae el reproductor o en
+       la temporada ya cargada. Antes se probaba una sola y, si el portal
+       entregaba esa lista desfasada, el avance se abandonaba en silencio y el
+       espectador tenía que cambiar de capítulo a mano. Se buscan todas las
+       listas conocidas y, si ninguna sirve, se pide la temporada actual una
+       vez antes de rendirse. */
+    var seasonList = Vn(e),
+      openSeason = seasonList[X.playerSeasonIndex] || seasonList[0],
+      candidates = [],
+      current = X.playerEpisode || X.detailEpisode,
+      list = [],
       index = -1,
       r = 0;
-    for (; r < list.length; r++)
-      if (sameEpisode(list[r], current)) {
-        index = r;
-        break;
-      }
+    if (openSeason && openSeason._episodes) candidates.push(openSeason._episodes);
+    if (e.episodes && e.episodes.length) candidates.push(e.episodes);
+    for (var c = 0; c < seasonList.length; c++)
+      if (seasonList[c] && seasonList[c]._episodes)
+        candidates.push(seasonList[c]._episodes);
+    for (var ci = 0; ci < candidates.length && index < 0; ci++)
+      for (r = 0; r < candidates[ci].length; r++)
+        if (sameEpisode(candidates[ci][r], current)) {
+          list = candidates[ci];
+          index = r;
+          break;
+        }
+    if (index < 0 && openSeason && autoNextFetchKey !== episodeKey) {
+      autoNextFetchKey = episodeKey;
+      console.warn(
+        "[vod] capítulo actual fuera de la lista; pidiendo la temporada actual"
+      );
+      Hn(e, openSeason, function (episodes) {
+        if (X.playerItem === e && "player" === X.screen)
+          episodes && episodes.length
+            ? Qn()
+            : jr("No se pudo identificar el siguiente capítulo");
+      });
+      return;
+    }
     if (index < 0) {
       console.warn("[vod] capítulo actual fuera de la lista; no se puede avanzar");
       jr("No se pudo identificar el siguiente capítulo");
@@ -14041,6 +14108,8 @@
               t = preferredAudioIndex(e);
             rr(t) && (Xi = t);
           }
+          vodResumeSeekAt = 0;
+          vodResumeSeekTries = 0;
           if (
             "vod" === X.playerMode &&
             !br &&
@@ -14049,6 +14118,7 @@
           ) {
             var resumeAt = Math.floor(Number(X.resumePosition) || 0);
             setResumePosition(0, null);
+            vodResumeSeekAt = resumeAt;
             try {
               xe.currentTime = resumeAt;
               jr("Reanudando desde " + ai(resumeAt) + "…");
@@ -14067,6 +14137,7 @@
         }),
         (xe.onplaying = function () {
           vodUserPaused = !1;
+          vodResumeSeekCheck();
           try {
             var ptP = window.__xuperTiming;
             ptP &&
@@ -14121,7 +14192,7 @@
           ) {
             var e = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
               n = Hr();
-            (oi(e, n), yn(e), sn(e, n));
+            (vodResumeSeekCheck(), oi(e, n), yn(e), sn(e, n));
           }
         }),
         (xe.onpause = function () {
@@ -14595,19 +14666,39 @@
     function i() {
       resetResumeForEpisode(X.playerEpisode);
       if ((!X.resumePosition || X.resumePosition <= 3) && e) {
-        var isSeries = x(e);
-        var curEpId = X.playerEpisode && String(X.playerEpisode.id);
+        /* La posición guardada solo aplica al MISMO capítulo. Antes la decisión
+           dependía de x(e): una serie mal tipada como película (type "movie")
+           arrastraba la posición del capítulo anterior al siguiente y el nuevo
+           arrancaba en el minuto donde se dejó el viejo. Ahora decide la
+           presencia de identidad de capítulo en la entrada o en el reproductor. */
+        var curEp = X.playerEpisode;
         var hist = (Q && Q.history) || [];
         for (var h = 0; h < hist.length; h++) {
           if (String(hist[h].id) === String(e.id)) {
-            // En series, la posición guardada SOLO aplica si corresponde al MISMO capítulo
-            if (isSeries) {
+            var entryEpId = hist[h].episodeId,
+              entryEpNum = hist[h].episodeNumber,
+              entryHasEp = !!(
+                entryEpId ||
+                (entryEpNum != null && entryEpNum !== "")
+              );
+            if (entryHasEp || curEp) {
               var entryTag = episodeResumeTag({
-                id: hist[h].episodeId,
-                number: hist[h].episodeNumber,
+                id: entryEpId,
+                number: entryEpNum,
               });
-              var curTag = episodeResumeTag(X.playerEpisode);
-              if (!entryTag || !curTag || entryTag !== curTag) break;
+              var curTag = episodeResumeTag(curEp);
+              var sameEp = !!(entryTag && curTag && entryTag === curTag);
+              /* El portal puede cambiar el id del capítulo entre payloads: el
+                 número sigue siendo el mismo capítulo y la reanudación vale. */
+              if (
+                !sameEp &&
+                entryEpNum != null &&
+                entryEpNum !== "" &&
+                curEp &&
+                curEp.number != null
+              )
+                sameEp = String(entryEpNum) === String(curEp.number);
+              if (!sameEp) break;
             }
             var pos = Math.floor(Number(hist[h].position) || 0);
             var dur = Math.floor(Number(hist[h].duration) || 0);
@@ -15648,8 +15739,21 @@
         }
       })());
   }
+  /* Al salir o apagar la TV se guarda la posición actual: el guardado normal
+     late cada 15 s y webOS puede matar la app antes del siguiente. Nunca se
+     altera currentTime ni el modo de reproducción. */
+  function flushWatchProgress() {
+    try {
+      if (xe && X.playerItem && "vod" === X.playerMode)
+        sn(
+          br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
+          Hr(),
+          !0
+        );
+    } catch (e) { }
+  }
   function lo() {
-    (zr(), Da());
+    (flushWatchProgress(), zr(), Da());
   }
   /* webOS puede conservar el audio del canal y perder el plano de imagen al
      minimizar la app (botón Inicio) o al volver de otra entrada. Repintar la
@@ -15721,6 +15825,7 @@
   function onAppHiddenChanged() {
     if (document.hidden) {
       markVideoState();
+      flushWatchProgress();
       /* Al minimizar la app NO se desmonta el reproductor: en webOS el audio
          del canal sigue vivo y, al volver, solo hay que repintar la superficie
          de vídeo. Solo se cierran los paneles para que no reaparezcan abiertos. */
@@ -15732,7 +15837,7 @@
   (window.addEventListener("beforeunload", lo),
     window.addEventListener("unload", lo),
     window.addEventListener("pagehide", function () {
-      try { Da(); } catch (e) { }
+      try { (flushWatchProgress(), Da()); } catch (e) { }
     }),
     document.addEventListener("visibilitychange", onAppHiddenChanged),
     document.addEventListener("webkitvisibilitychange", onAppHiddenChanged),
