@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.129";
+  var APP_VERSION = "3.1.130";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -11481,9 +11481,33 @@
        capítulos uno tras otro si el "final" se detecta mal apenas arranca
        (duración del portal equivocada o posición heredada del capítulo
        anterior). */
-    autoNextGlobalAt = 0;
+    autoNextGlobalAt = 0,
+    /* Momento en que se cargó el capítulo actual. El auto-avance no puede
+       dispararse con un capítulo que nunca llegó a reproducirse: eso es lo que
+       encadenaba capítulos en Modo Fluido cuando el relay cortaba el flujo. */
+    chapterLoadedAt = 0;
 
   function autoNextAllowed() {
+    /* Un capítulo que "termina" sin haber corrido (relay cortado, fMP4 vacío,
+       ffmpeg que muere al arrancar) NO es un final: se frena antes de saltar.
+       Se exige al menos un minuto desde la carga del capítulo o que el propio
+       reproductor esté cerca del final. */
+    var playedCur = 0;
+    try {
+      playedCur = Number(xe.currentTime) || 0;
+    } catch (e) { }
+    var sinceLoad = chapterLoadedAt ? Date.now() - chapterLoadedAt : 6e4;
+    if (sinceLoad < 6e4 && playedCur < 120) {
+      console.warn(
+        "[vod] auto-avance bloqueado: el capítulo lleva " +
+          Math.round(sinceLoad / 1000) +
+          "s cargado y " +
+          Math.round(playedCur) +
+          "s reproducidos"
+      );
+      jr("El capítulo no llegó a reproducirse. Probá de nuevo.");
+      return false;
+    }
     if (autoNextGlobalAt && Date.now() - autoNextGlobalAt < 45000) {
       console.warn(
         "[vod] auto-avance bloqueado: se cambió de capítulo hace " +
@@ -11594,9 +11618,15 @@
   function sameEpisode(a, b) {
     if (!a) return true;
     if (!b) return false;
-    if (a.id != null && b.id != null && String(a.id) === String(b.id)) return true;
-    if (a.number != null && b.number != null && String(a.number) === String(b.number))
-      return true;
+    /* Cuando ambos lados traen id, manda el id. Comparar por número con ids
+       distintos tomaba por "el mismo capítulo" a otros con el número repetido
+       (portal con el mismo `number` en toda la temporada) y el auto-avance
+       terminaba saltando a capítulos aparentemente al azar. */
+    var aId = a.id != null && a.id !== "",
+      bId = b.id != null && b.id !== "";
+    if (aId && bId) return String(a.id) === String(b.id);
+    if (a.number != null && b.number != null)
+      return String(a.number) === String(b.number);
     return false;
   }
   function Qn() {
@@ -11616,28 +11646,44 @@
         episodeTag = "n" + String(currentEpisode.number);
     }
     var episodeKey = String(e.id || "") + "|" + episodeTag;
-    /* Un "ended" antes del final conocido es una conexión cortada, no el
-       final. Antes solo se miraban los primeros 60 s: en Modo Fluido el relay
-       puede cortar el fMP4 más tarde (o arrancar con un start= heredado) y la
-       app lo tomaba como fin de capítulo, saltando al siguiente una y otra
-       vez. Ahora, si la duración conocida dice que todavía falta metraje, se
-       reconecta el capítulo actual. Se reintenta una sola vez por capítulo;
-       nunca se repite el capítulo entero. */
-    var endKnown = Hr();
-    if (
-      cur > 0 &&
-      (cur < 60 || (endKnown > 60 && cur < endKnown - 5)) &&
-      prematureEndKey !== episodeKey
-    ) {
-      prematureEndKey = episodeKey;
-      setResumePosition(Math.floor(cur), X.playerEpisode);
+    /* Un "ended" que llega ANTES del final conocido es una conexión cortada,
+       nunca el final del capítulo. En Modo Fluido el relay puede cortar el
+       fMP4 a mitad de camino (o repetir el contenido de otro capítulo) y ese
+       corte se interpretaba como fin de capítulo: la app saltaba al siguiente
+       y, como el problema se repetía, encadenaba capítulos sin parar.
+       La duración se mide con el elemento (su `duration` es la verdad del
+       archivo entregado; en Modo Fluido se le suma el start=) y solo se usa la
+       del portal como respaldo. Un final prematuro reconecta el capítulo una
+       vez y, si vuelve a pasar, se detiene: nunca avanza. */
+    var endKnown = 0;
+    try {
+      if (xe && isFinite(xe.duration) && xe.duration > 0)
+        endKnown = (br ? Cr : 0) + xe.duration;
+    } catch (e) { }
+    if (!(endKnown > 60)) endKnown = Hr();
+    var endPremature =
+      cur > 0 && (endKnown > 60 ? cur < endKnown - 5 : cur < 60);
+    if (endPremature) {
+      if (prematureEndKey !== episodeKey) {
+        prematureEndKey = episodeKey;
+        setResumePosition(Math.floor(cur), X.playerEpisode);
+        console.warn(
+          "[vod] onended prematuro a los " +
+            Math.round(cur) +
+            "s de " +
+            Math.round(endKnown) +
+            "s. Reconectando capítulo actual..."
+        );
+        jr("Reconectando vídeo…");
+        sr();
+        return;
+      }
       console.warn(
-        "[vod] onended prematuro a los " +
+        "[vod] el vídeo volvió a cortarse en el mismo capítulo (" +
           Math.round(cur) +
-          "s. Reconectando capítulo actual..."
+          "s). No se avanza para no encadenar capítulos."
       );
-      jr("Reconectando vídeo…");
-      sr();
+      jr("El vídeo se cortó. Probá de nuevo o cambiá de modo.");
       return;
     }
     /* Un "ended" duplicado del mismo capítulo no debe dejar la serie trabada.
@@ -13801,6 +13847,9 @@
         ((ptT.playT0 = Date.now()), (ptT.firstFrameMs = -1), (ptT.hadVideo = -1));
       } catch (e) { }
       (zr(!!kr(e)), (wr = !1), (gr = e));
+      /* Marca del capítulo recién cargado: el auto-avance exige que el
+         capítulo realmente haya corrido antes de saltar al siguiente. */
+      chapterLoadedAt = Date.now();
       "live" === X.playerMode && resetLiveLatencyGuard();
       var i = /^(http:\/\/127\.0\.0\.1:\d+)/.exec(e);
       if ((i && (mr = i[1]), kr(e))) {
