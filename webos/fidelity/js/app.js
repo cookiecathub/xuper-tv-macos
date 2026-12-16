@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.130";
+  var APP_VERSION = "3.1.132";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -7376,26 +7376,45 @@
               };
               sBtn._activate = function () {
                 if (X.detailSeason !== sNum) {
-                  X.detailSeason = sNum;
-                  X.detailRange = 0;
-                  X.detailEpisode = null;
+                  var prevSeason = X.detailSeason,
+                    prevRange = X.detailRange,
+                    prevEpisode = X.detailEpisode;
+                  t._detailSeasonReqSeq = (t._detailSeasonReqSeq || 0) + 1;
+                  var reqSeq = t._detailSeasonReqSeq;
                   jr("Cargando temporada…");
                   P("detail", { contentId: sItem.id }, function (err, res) {
-                    if (!err && res && !1 !== res.returnValue) {
-                      var pSeasons = (t.seasons && t.seasons.length > 1) ? t.seasons : t._catalogSeasons;
-                      var pCat = t._catalogSeasons;
-                      res.item && H(t, res.item);
-                      if (pCat) t._catalogSeasons = pCat;
-                      if (pSeasons && pSeasons.length) {
-                        t.seasons = pSeasons;
-                        t.kind = "serie";
-                        t.type = "teleplay";
-                      }
-                      t.episodes = res.episodes || [];
-                      t.seasonId = sItem.id;
-                      sItem._episodes = t.episodes;
-                      X.detailEpisode = t.episodes[0] || null;
+                    if (reqSeq !== t._detailSeasonReqSeq) return;
+                    if (err || !res || !1 === res.returnValue) {
+                      X.detailSeason = prevSeason;
+                      X.detailRange = prevRange;
+                      X.detailEpisode = prevEpisode;
+                      jr("No se pudo cargar la temporada. Probá de nuevo.");
+                      Ca(t);
+                      var oldRail = de ? de.querySelector(".detail-seasons-rail") : null;
+                      var oldBtn =
+                        oldRail && null !== prevSeason ? oldRail.children[prevSeason] : null;
+                      oldBtn && rt(oldBtn);
+                      return;
                     }
+                    /* Only adopt the new season once its episodes arrived: otherwise
+                       the header shows Temporada 4 while the episodes and seasonId
+                       still belong to the previous season (T3). */
+                    X.detailSeason = sNum;
+                    X.detailRange = 0;
+                    X.detailEpisode = null;
+                    var pSeasons = (t.seasons && t.seasons.length > 1) ? t.seasons : t._catalogSeasons;
+                    var pCat = t._catalogSeasons;
+                    res.item && H(t, res.item);
+                    if (pCat) t._catalogSeasons = pCat;
+                    if (pSeasons && pSeasons.length) {
+                      t.seasons = pSeasons;
+                      t.kind = "serie";
+                      t.type = "teleplay";
+                    }
+                    t.episodes = res.episodes || [];
+                    t.seasonId = sItem.id;
+                    sItem._episodes = t.episodes;
+                    X.detailEpisode = t.episodes[0] || null;
                     Ca(t);
                     var newRail = de ? de.querySelector(".detail-seasons-rail") : null;
                     var newBtn = newRail ? newRail.children[sNum] : null;
@@ -7732,26 +7751,38 @@
         pItem._activate = function () {
           Ta();
           if (X.detailSeason !== sIndex) {
-            X.detailSeason = sIndex;
-            X.detailRange = 0;
-            X.detailEpisode = null;
+            var prevSeason = X.detailSeason,
+              prevRange = X.detailRange,
+              prevEpisode = X.detailEpisode;
+            item._detailSeasonReqSeq = (item._detailSeasonReqSeq || 0) + 1;
+            var reqSeq = item._detailSeasonReqSeq;
             jr("Cargando temporada…");
             P("detail", { contentId: sData.id }, function (err, res) {
-              if (!err && res && !1 !== res.returnValue) {
-                var pSeasons = (item.seasons && item.seasons.length > 1) ? item.seasons : item._catalogSeasons;
-                var pCat = item._catalogSeasons;
-                res.item && H(item, res.item);
-                if (pCat) item._catalogSeasons = pCat;
-                if (pSeasons && pSeasons.length) {
-                  item.seasons = pSeasons;
-                  item.kind = "serie";
-                  item.type = "teleplay";
-                }
-                item.episodes = res.episodes || [];
-                item.seasonId = sData.id;
-                sData._episodes = item.episodes;
-                X.detailEpisode = item.episodes[0] || null;
+              if (reqSeq !== item._detailSeasonReqSeq) return;
+              if (err || !res || !1 === res.returnValue) {
+                X.detailSeason = prevSeason;
+                X.detailRange = prevRange;
+                X.detailEpisode = prevEpisode;
+                jr("No se pudo cargar la temporada. Probá de nuevo.");
+                Ca(item);
+                return;
               }
+              X.detailSeason = sIndex;
+              X.detailRange = 0;
+              X.detailEpisode = null;
+              var pSeasons = (item.seasons && item.seasons.length > 1) ? item.seasons : item._catalogSeasons;
+              var pCat = item._catalogSeasons;
+              res.item && H(item, res.item);
+              if (pCat) item._catalogSeasons = pCat;
+              if (pSeasons && pSeasons.length) {
+                item.seasons = pSeasons;
+                item.kind = "serie";
+                item.type = "teleplay";
+              }
+              item.episodes = res.episodes || [];
+              item.seasonId = sData.id;
+              sData._episodes = item.episodes;
+              X.detailEpisode = item.episodes[0] || null;
               Ca(item);
             });
           }
@@ -8749,19 +8780,23 @@
         ),
           t.appendChild(i(e("div", "sp-hr"), 0, 168, 1478, 1)));
         var n = e("div", "dg-btn focusable", "Analizar red");
-        i(n, 52, 188, 232, 60);
+        i(n, 52, 188, 190, 60);
         var r = e("div", "dg-btn dg-report-btn focusable", "Generar reporte");
-        i(r, 296, 188, 268, 60);
+        i(r, 254, 188, 230, 60);
         var q = e("div", "dg-btn dg-report-btn focusable", "Ver TV en vivo");
-        i(q, 576, 188, 244, 60);
+        i(q, 496, 188, 212, 60);
         /* v3.1.108 — Diagnóstico de Modo Fluido visible de un vistazo: no hace
            falta generar el reporte completo (que consulta la red y tarda hasta
            45 s). Este botón pide solo `ping`, que devuelve el estado del relay,
            la ruta y la copia de ffmpeg, y las últimas líneas del log. */
         var qs = e("div", "dg-btn dg-report-btn focusable", "Ver Modo Fluido");
-        i(qs, 832, 188, 268, 60);
+        i(qs, 720, 188, 230, 60);
         var btnReset = e("div", "dg-btn dg-report-btn focusable", "Nueva Identidad");
-        i(btnReset, 1112, 188, 268, 60);
+        i(btnReset, 962, 188, 230, 60);
+        /* v3.1.132 — Reintento manual del registro de renovación de Modo Dev
+           (el servicio ya expone devModeRenew; antes no había forma de usarlo). */
+        var btnDev = e("div", "dg-btn dg-report-btn focusable", "Renovar Modo Dev");
+        i(btnDev, 1204, 188, 228, 60);
         var o = e("div", "dg-summary", 'Pulsa "Analizar red" para empezar.');
         i(o, 52, 262, 1380, 64);
         var s = e("div", "dg-head");
@@ -9171,14 +9206,37 @@
                     ));
                   var dm = (e && e.devMode) || X.devMode;
                   if (dm) {
-                    t.push(
-                      "Modo Dev LG: " +
-                      (dm.enabled
-                        ? dm.registered
-                          ? "Renovación automática activa 24/7 (lg.pirate.vodka)"
-                          : dm.message || "Activo"
-                        : "No detectado en esta TV")
-                    );
+                    var dmWhen = dm.lastCheck || dm.lastAttempt || 0;
+                    var dmAgo =
+                      dmWhen > 0
+                        ? Math.max(0, Math.round((Date.now() - dmWhen) / 60000))
+                        : -1;
+                    var dmTxt;
+                    if (!dm.enabled) {
+                      dmTxt = "no detectado en esta TV";
+                    } else if (dm.checking) {
+                      dmTxt = "activo | comprobando registro de renovacion...";
+                    } else if (dm.error) {
+                      dmTxt =
+                        "activo | SIN renovacion registrada (error: " +
+                        Ka(dm.error) +
+                        ")";
+                    } else if (dm.registered) {
+                      dmTxt = "activo | renovacion automatica activa 24/7 (lg.pirate.vodka)";
+                    } else {
+                      dmTxt =
+                        "activo | sin registrar (" +
+                        Ka(dm.message || "pendiente") +
+                        ")";
+                    }
+                    if (dm.enabled && dmAgo >= 0) {
+                      dmTxt += " | ultimo intento hace " + dmAgo + " min";
+                    }
+                    if (dm.enabled && !dm.registered && !dm.checking) {
+                      dmTxt +=
+                        " | AVISO: si vence el token pueden desinstalarse las apps de Modo Dev; pulsa Renovar Modo Dev";
+                    }
+                    t.push("Modo Dev LG: " + dmTxt);
                   }
                   /* Tiempos reales de arranque: permiten ver de un vistazo si la
                      demora está en resolver la señal o en que el reproductor
@@ -9326,6 +9384,39 @@
                   "Reporte listo. Toma una foto de esta pantalla y envíala al soporte."));
             })(o, l);
           }),
+          (btnDev._activate = function () {
+            (o.className = "dg-summary"),
+              (o.textContent = "Renovando registro de Modo Dev...");
+            P(
+              "devModeRenew",
+              {},
+              function (err, res) {
+                if (res && typeof res.enabled === "boolean") {
+                  X.devMode = res;
+                }
+                if (err) {
+                  (o.className = "dg-summary bad"),
+                    (o.textContent =
+                      "Error al renovar Modo Dev: " +
+                      Ka((err && err.message) || err));
+                } else if (!res || !res.enabled) {
+                  (o.className = "dg-summary warn"),
+                    (o.textContent = "Modo Dev no detectado en esta TV.");
+                } else if (res.registered) {
+                  (o.className = "dg-summary ok"),
+                    (o.textContent =
+                      "Renovacion de Modo Dev registrada correctamente.");
+                } else {
+                  (o.className = "dg-summary warn"),
+                    (o.textContent =
+                      "No se pudo registrar Modo Dev: " +
+                      Ka(res.error || res.message || "sin respuesta"));
+                }
+                rt(btnDev);
+              },
+              15e3
+            );
+          }),
           (t._ensureDiag = function () {
             Xa.report ? Ja(o, l, Xa.report) : Za(n, o, l);
           }),
@@ -9334,6 +9425,7 @@
           t.appendChild(q),
           t.appendChild(qs),
           t.appendChild(btnReset),
+          t.appendChild(btnDev),
           t.appendChild(o),
           t.appendChild(s),
           t.appendChild(l),
