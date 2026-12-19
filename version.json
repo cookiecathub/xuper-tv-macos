@@ -1,9 +1,9 @@
 {
-  "version": "3.1.133",
+  "version": "3.1.134",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.133/com.webosflux.xuptertv.fidelity_3.1.133_all.ipk",
-  "sha256": "be4611892f6b278e0634769d83da02de426cb1640ef709e1f11cacc4b12e5818",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.134/com.webosflux.xuptertv.fidelity_3.1.134_all.ipk",
+  "sha256": "95911b75cef5cb932d60698781f2c64feb9eb9c98de49c47dc1ecff192cd3ff9",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -12,10 +12,11 @@
     "3.1.129": "66d2daa74c309e341c5dc4aca9e897511d16ae8912d2ca0c601884fbcc18dcee",
     "3.1.130": "418d9f3550906d67bad5e40e67053e4986e14676dd45dd1fa428908cc45884c8",
     "3.1.132": "e39eab7ea05aa938bffb08853bfe1ed9a8d4ee4851c996a646106d20bf279a77",
-    "3.1.133": "b53d43b7594b1a3f4d2d5ead1128cb9a12a8f75aa6d03aaf4b1c10aa9f11b563"
+    "3.1.133": "b53d43b7594b1a3f4d2d5ead1128cb9a12a8f75aa6d03aaf4b1c10aa9f11b563",
+    "3.1.134": "c47aaf5c76e3330c99bf384dc66a35c111fa4b139c944f7727ea2fdc99fd0087"
   },
-  "changelog": "v3.1.133: corrige la deteccion de version webOS en TVs como webOS 6.6.0-21. PalmSystem.deviceInfo.version es la version de firmware (p. ej. 03.60.96), no la de webOS; interpretarla como plataforma hacia que la TV se detectara como webOS 3.6 y Modo Fluido pidiera fMP4 (solo audio, sin imagen). Ahora se usan solo los campos de plataforma (platformVersion / platformVersionMajor / sdkVersion) y se deduce desde Chromium, con lo que webOS 4+ usa MPEG-TS en Modo Fluido. Mantiene v3.1.132 y anteriores.",
-  "releaseDate": "2026-12-18",
-  "releasedAt": "2026-12-18T00:00:00Z"
+  "changelog": "v3.1.134: corrige la reproduccion de TV en vivo en pantalla completa (error codigo 2 / pantalla trabada con err=0). Al montar una senal nueva ya no se envia /media/abort ni abortMedia, que de forma asincrona destruia las conexiones del stream recien iniciado; el preview no pasaba por ese paso y por eso si se veia. Ademas, en canales en vivo el proxy ahora firma Content-Auth por peticion (start_moment fresco) en cada manifiesto y segmento, porque el CDN de vivo exige firma reciente y la firma fija del resolve vencia a los segundos; la respuesta de resolveLive mantiene el mismo formato. Mantiene v3.1.133 y anteriores.",
+  "releaseDate": "2026-12-19",
+  "releasedAt": "2026-12-19T00:00:00Z"
 }
 

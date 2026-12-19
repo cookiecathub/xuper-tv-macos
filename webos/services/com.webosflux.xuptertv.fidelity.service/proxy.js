@@ -119,13 +119,14 @@ function normalizeBackups(e) {
   }
   return t;
 }
-function add(e, t, r, n, o, live, is247) {
+function add(e, t, r, n, o, live, is247, sign) {
   var s = crypto.randomBytes(12).toString("hex"),
     a = {
       url: e,
       backupUrls: normalizeBackups(o),
       backupIndex: 0,
       headers: t || {},
+      sign: sign || null,
       duration: Number(r) || 0,
       contentLength: 0,
       lengthWaiters: null,
@@ -338,6 +339,15 @@ function mediaRequest(e, t, r, n) {
     Object.prototype.hasOwnProperty.call(e.headers, c) && (p[c] = e.headers[c]);
   for (c in r || {})
     Object.prototype.hasOwnProperty.call(r, c) && (p[c] = r[c]);
+  /* TV en vivo: el CDN exige Content-Auth firmado con el start_moment del
+     momento. Se recalcula en cada petición (manifiesto o segmento) en lugar
+     de reutilizar la firma fija del resolve, que vence a los segundos. */
+  if (e.sign && "function" == typeof e.sign.headers) {
+    var sg = e.sign.headers(e.url, Date.now());
+    if (sg)
+      for (c in sg)
+        Object.prototype.hasOwnProperty.call(sg, c) && (p[c] = sg[c]);
+  }
   var d = l ? 443 : 80,
     h = u && "80" === o.port ? 443 : o.port || d;
   (p.Host = o.host || s + (h !== d ? ":" + h : ""));
@@ -1129,6 +1139,7 @@ function handler(e, t) {
         isLive: s.isLive,
         is247: s.is247,
         hlsState: s,
+        sign: s.sign || null,
       },
       o[1]
     );
