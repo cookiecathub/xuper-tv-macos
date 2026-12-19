@@ -2419,47 +2419,6 @@ function signO3(e, r) {
   );
   return liveDigestHex(Buffer.concat([t, LIVE_SALT]));
 }
-function liveSignHeaders(ctx, requestUrl, nowMs) {
-  if (!ctx) return null;
-  var list = ctx.cdns || [];
-  if (!list.length) return null;
-  var want = "";
-  try {
-    var pu = url.parse(String(requestUrl || ""));
-    want = String(
-      (pu.hostname || "") + (pu.port ? ":" + pu.port : "")
-    ).toLowerCase();
-  } catch (e) {
-    want = "";
-  }
-  want = want.replace(/:80$/, "");
-  var picked = null;
-  for (var i = 0; i < list.length; i++) {
-    var host = String(list[i].host || "")
-      .toLowerCase()
-      .replace(/:80$/, "");
-    if (host === want) {
-      picked = list[i];
-      break;
-    }
-  }
-  if (!picked) picked = list[0];
-  var base = String(picked.authBase || "");
-  if (!base) return null;
-  var m = base.match(/token=([0-9a-fA-F]{32})/);
-  var token = m ? m[1] : "";
-  var moment = Math.floor(Number(nowMs) || Date.now());
-  var headers = {
-    "Content-Auth":
-      base +
-      "&sign2_method=sign_o3&instance=0&start_moment=" +
-      moment +
-      "&sign2=" +
-      signO3(token, moment),
-  };
-  if (ctx.license) headers["Content-License"] = ctx.license;
-  return headers;
-}
 function bareHost(e) {
   var r = "string" == typeof e ? e : "";
   (0 === r.indexOf("https://") && (r = r.slice(8)),
@@ -2835,12 +2794,6 @@ function resolveLive(e, r, force) {
               p++
             )
               m.push("http://" + t[p].cflHost + "/live/" + s + ".m3u8");
-            var signCdns = [];
-            for (var q = 0; q < t.length; q++)
-              signCdns.push({
-                host: t[q].cflHost,
-                authBase: t[q].authBase,
-              });
             var v = {
               url: i,
               backupUrls: m,
@@ -2853,10 +2806,6 @@ function resolveLive(e, r, force) {
                 "App-Version": "49902",
                 "X-Buffer": "0",
               },
-              /* Firma por petición: el CDN de vivo exige un start_moment
-                 fresco en cada manifiesto y segmento (la firma fija vence a
-                 los segundos). El proxy recalcula Content-Auth con esto. */
-              sign: { license: a, cdns: signCdns },
               name: text(
                 (n && n.name) ||
                   (liveChannelCache[e] &&
@@ -2883,7 +2832,6 @@ module.exports = {
   getLiveChannels: getLiveChannels,
   getLiveCategories: getLiveCategories,
   resolveLive: resolveLive,
-  liveSignHeaders: liveSignHeaders,
   fetchM3u: fetchM3u,
   parseM3u: parseM3u,
   call: call,
