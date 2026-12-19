@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.132";
+  var APP_VERSION = "3.1.133";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -12282,17 +12282,19 @@
         var t = window.PalmSystem.deviceInfo;
         ("string" == typeof t && (t = JSON.parse(t)),
           t &&
+          /* `deviceInfo.version` es la versión de firmware del TV (p. ej.
+             "03.60.96" en webOS 6.6), no la de webOS: interpretarla como
+             plataforma daba 3.6 y hacía pedir fMP4 en Modo Fluido (audio sin
+             imagen). Sólo se usan los campos de plataforma. */
           (t.platformVersion
             ? (e = String(t.platformVersion))
-            : t.version
-              ? (e = String(t.version))
-              : void 0 !== t.platformVersionMajor &&
-                null !== t.platformVersionMajor
-                ? (e =
-                  String(t.platformVersionMajor) +
-                  "." +
-                  String(t.platformVersionMinor || 0))
-                : t.sdkVersion && (e = String(t.sdkVersion))));
+            : void 0 !== t.platformVersionMajor &&
+              null !== t.platformVersionMajor
+              ? (e =
+                String(t.platformVersionMajor) +
+                "." +
+                String(t.platformVersionMinor || 0))
+              : t.sdkVersion && (e = String(t.sdkVersion))));
       } catch (t) {
         e = "";
       }
