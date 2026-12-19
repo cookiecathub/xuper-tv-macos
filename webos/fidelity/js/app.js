@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.133";
+  var APP_VERSION = "3.1.134";
   window.APP_VERSION = APP_VERSION;
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
@@ -13940,7 +13940,12 @@
         var ptT = window.__xuperTiming || (window.__xuperTiming = {});
         ((ptT.playT0 = Date.now()), (ptT.firstFrameMs = -1), (ptT.hadVideo = -1));
       } catch (e) { }
-      (zr(!!kr(e)), (wr = !1), (gr = e));
+      /* En TV en vivo el abort es asíncrono (/media/abort y abortMedia en el
+         servicio) y puede llegar cuando la señal nueva ya empezó a pedir
+         manifiesto/segmentos, matando sus conexiones (MEDIA_ERR_NETWORK,
+         código 2). Cada resolveLive crea su propio token, así que no hace
+         falta abortar la señal anterior antes de montar la nueva. */
+      (zr(!!kr(e) || "live" === X.playerMode), (wr = !1), (gr = e));
       /* Marca del capítulo recién cargado: el auto-avance exige que el
          capítulo realmente haya corrido antes de saltar al siguiente. */
       chapterLoadedAt = Date.now();
