@@ -2,6 +2,7 @@
 
 var fs = require("fs"),
   https = require("https"),
+  urlmod = require("url"),
   crypto = require("crypto"),
   querystring = require("querystring");
 
@@ -52,7 +53,11 @@ var postForm = function (path, dataObj, cb) {
     cb(err, code, res);
   };
 
+  var pu = urlmod.parse(fullUrl);
   var opts = {
+    hostname: pu.hostname,
+    port: pu.port || 443,
+    path: pu.path || "/",
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded",
@@ -66,7 +71,7 @@ var postForm = function (path, dataObj, cb) {
   };
 
   try {
-    req = https.request(fullUrl, opts, function (res) {
+    req = https.request(opts, function (res) {
       var chunks = [];
       res.on("data", function (c) {
         chunks.push(c);

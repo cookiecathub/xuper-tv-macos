@@ -768,34 +768,38 @@ function forward(e, t, r, n, resignTried) {
             try {
               c.socket.setTimeout(0);
             } catch (e) {}
-          /* Si el CDN rechaza la firma (403/409/451/503):
-             1) Recalibra reloj y re-firma una vez.
-             2) Si sigue fallando, vuelve a la firma original de resolveLive.
-             3) Si el manifiesto sigue rechazado, rota a backupUrls. */
-          if (
-            r.sign &&
-            "function" == typeof r.sign.headers &&
-            (403 === o.statusCode ||
+          /* Si el CDN falla (403/409/451 o 5xx como 502/503/530):
+             1) En 403/409/451 con firma: recalibra reloj y re-firma una vez,
+                luego hace fallback a la firma original de resolveLive.
+             2) Si el manifiesto sigue rechazado (403/409/451/5xx), rota a
+                backupUrls.
+             3) Si un segmento /hls/ recibe 403/409/451 o 5xx (502/503/530),
+                rota r.hlsState.url al siguiente CDN de respaldo y reintenta
+                el segmento contra ese host. */
+          var isAuthErr =
+              403 === o.statusCode ||
               409 === o.statusCode ||
-              451 === o.statusCode ||
-              503 === o.statusCode)
-          ) {
-            if (!resignTried) {
-              noteClock(o.headers);
-              o.resume();
-              p();
-              return forward(e, t, r, n, !0);
-            }
-            if (!r._useOriginalAuth && r.headers && r.headers["Content-Auth"]) {
-              console.log(
-                "[proxy] CDN respondió " +
-                  o.statusCode +
-                  " tras re-firmar; usando firma original"
-              );
-              r._useOriginalAuth = !0;
-              o.resume();
-              p();
-              return forward(e, t, r, n, !0);
+              451 === o.statusCode,
+            isServerErr = o.statusCode >= 500;
+          if (isAuthErr || isServerErr) {
+            if (r.sign && "function" == typeof r.sign.headers && isAuthErr) {
+              if (!resignTried) {
+                noteClock(o.headers);
+                o.resume();
+                p();
+                return forward(e, t, r, n, !0);
+              }
+              if (!r._useOriginalAuth && r.headers && r.headers["Content-Auth"]) {
+                console.log(
+                  "[proxy] CDN respondió " +
+                    o.statusCode +
+                    " tras re-firmar; usando firma original"
+                );
+                r._useOriginalAuth = !0;
+                o.resume();
+                p();
+                return forward(e, t, r, n, !0);
+              }
             }
             if (
               !t.headersSent &&
@@ -805,12 +809,13 @@ function forward(e, t, r, n, resignTried) {
               r.backupIndex < r.backupUrls.length
             ) {
               var bItem = r.backupUrls[r.backupIndex++],
-                bUrl = bItem && "string" == typeof bItem ? bItem : bItem && bItem.url;
+                bUrl =
+                  bItem && "string" == typeof bItem ? bItem : bItem && bItem.url;
               if (bUrl) {
                 console.log(
                   "[proxy] CDN respondió " +
                     o.statusCode +
-                    "; rotando a CDN alternativa: " +
+                    "; rotando manifiesto a CDN alternativa: " +
                     bUrl
                 );
                 r.url = bUrl;
@@ -823,6 +828,51 @@ function forward(e, t, r, n, resignTried) {
                 o.resume();
                 p();
                 return forward(e, t, r, n, !1);
+              }
+            }
+            if (
+              !t.headersSent &&
+              r.hlsState &&
+              !r._segBackupTried &&
+              r.hlsState.backupUrls &&
+              r.hlsState.backupIndex < r.hlsState.backupUrls.length
+            ) {
+              var sbItem = r.hlsState.backupUrls[r.hlsState.backupIndex++],
+                sbUrl =
+                  sbItem && "string" == typeof sbItem
+                    ? sbItem
+                    : sbItem && sbItem.url;
+              if (sbUrl) {
+                var sbParsed = urlmod.parse(sbUrl),
+                  curParsed = urlmod.parse(r.url || "");
+                r.hlsState.url = sbUrl;
+                r.hlsState.resolvedIp = "";
+                r.hlsState._retriedProtocol = !1;
+                r.hlsState._maskSni = !1;
+                r.hlsState._dnsRetry = !1;
+                r.hlsState._useOriginalAuth = !1;
+                if (sbParsed && sbParsed.host && curParsed && curParsed.host) {
+                  r._segBackupTried = !0;
+                  r.url =
+                    (sbParsed.protocol || curParsed.protocol || "http:") +
+                    "//" +
+                    sbParsed.host +
+                    (curParsed.path || "/");
+                  r.resolvedIp = "";
+                  r._retriedProtocol = !1;
+                  r._maskSni = !1;
+                  r._dnsRetry = !1;
+                  r._useOriginalAuth = !1;
+                  console.log(
+                    "[proxy] segmento HTTP " +
+                      o.statusCode +
+                      "; rotando a CDN alternativa: " +
+                      sbParsed.host
+                  );
+                  o.resume();
+                  p();
+                  return forward(e, t, r, n, !1);
+                }
               }
             }
           }
