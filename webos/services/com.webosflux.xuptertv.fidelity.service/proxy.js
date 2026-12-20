@@ -351,8 +351,9 @@ function mediaRequest(e, t, r, n) {
     Object.prototype.hasOwnProperty.call(r, c) && (p[c] = r[c]);
   /* TV en vivo: firma Content-Auth fresca por petición, con el reloj del
      CDN calibrado por header Date (el reloj de la TV puede estar desfasado).
-     La firma estática del resolve vence a los ~30-70 s y el CDN responde 409. */
-  if (e.sign && "function" == typeof e.sign.headers) {
+     Si _useOriginalAuth está activo (fallback), conserva la firma original
+     de resolveLive. */
+  if (e.sign && "function" == typeof e.sign.headers && !e._useOriginalAuth) {
     var sg = e.sign.headers(e.url, Date.now() + clockSkewMs);
     if (sg)
       for (c in sg)
@@ -760,24 +761,70 @@ function forward(e, t, r, n, resignTried) {
           (stats.reqs++,
             (stats.lastStatus = o.statusCode || 0),
             (stats.lastAt = Date.now()),
-            o.statusCode >= 400 && stats.badStatus++);
+            o.statusCode >= 400 &&
+              (stats.badStatus++,
+              (stats.lastError = "HTTP " + o.statusCode)));
           if ((c.setTimeout(0), c.socket))
             try {
               c.socket.setTimeout(0);
             } catch (e) {}
-          /* Si el CDN rechaza la firma por reloj (403/409/451), se
-             recalibra con su header Date y se reintenta una sola vez con
-             Content-Auth re-firmado. Cubre TVs con el reloj muy desfasado. */
+          /* Si el CDN rechaza la firma (403/409/451/503):
+             1) Recalibra reloj y re-firma una vez.
+             2) Si sigue fallando, vuelve a la firma original de resolveLive.
+             3) Si el manifiesto sigue rechazado, rota a backupUrls. */
           if (
             r.sign &&
             "function" == typeof r.sign.headers &&
-            !resignTried &&
-            (403 === o.statusCode || 409 === o.statusCode || 451 === o.statusCode)
+            (403 === o.statusCode ||
+              409 === o.statusCode ||
+              451 === o.statusCode ||
+              503 === o.statusCode)
           ) {
-            noteClock(o.headers);
-            o.resume();
-            p();
-            return forward(e, t, r, n, !0);
+            if (!resignTried) {
+              noteClock(o.headers);
+              o.resume();
+              p();
+              return forward(e, t, r, n, !0);
+            }
+            if (!r._useOriginalAuth && r.headers && r.headers["Content-Auth"]) {
+              console.log(
+                "[proxy] CDN respondió " +
+                  o.statusCode +
+                  " tras re-firmar; usando firma original"
+              );
+              r._useOriginalAuth = !0;
+              o.resume();
+              p();
+              return forward(e, t, r, n, !0);
+            }
+            if (
+              !t.headersSent &&
+              r.url &&
+              /\.m3u8/i.test(r.url) &&
+              r.backupUrls &&
+              r.backupIndex < r.backupUrls.length
+            ) {
+              var bItem = r.backupUrls[r.backupIndex++],
+                bUrl = bItem && "string" == typeof bItem ? bItem : bItem && bItem.url;
+              if (bUrl) {
+                console.log(
+                  "[proxy] CDN respondió " +
+                    o.statusCode +
+                    "; rotando a CDN alternativa: " +
+                    bUrl
+                );
+                r.url = bUrl;
+                bItem && bItem.headers && (r.headers = bItem.headers);
+                r.resolvedIp = "";
+                r._retriedProtocol = !1;
+                r._maskSni = !1;
+                r._dnsRetry = !1;
+                r._useOriginalAuth = !1;
+                o.resume();
+                p();
+                return forward(e, t, r, n, !1);
+              }
+            }
           }
           if (
             !r._maskSni &&

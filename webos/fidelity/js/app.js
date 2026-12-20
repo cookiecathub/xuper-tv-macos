@@ -1,7 +1,28 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.136";
+  var APP_VERSION = "3.1.137";
   window.APP_VERSION = APP_VERSION;
+  /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
+     para incluirlo en el reporte de soporte entre distintos modelos de LG. */
+  var xClientErrors = [];
+  function xNoteError(tag, msg) {
+    try {
+      var ts = new Date().toISOString().slice(11, 19);
+      xClientErrors.push(
+        ts + " [" + String(tag || "app") + "] " + String(msg || "").slice(0, 140)
+      );
+      if (xClientErrors.length > 25) xClientErrors.shift();
+    } catch (e) {}
+  }
+  try {
+    window.addEventListener("error", function (ev) {
+      xNoteError("js", (ev && ev.message) || "error");
+    });
+    window.addEventListener("unhandledrejection", function (ev) {
+      var r = ev && ev.reason;
+      xNoteError("promise", (r && (r.message || r)) || "rejection");
+    });
+  } catch (e) {}
   /* Iconos vectoriales inline: las fuentes de las TV webOS no incluyen
      glifos ★ ☆ ▶ ⚙ ➕ ni emoji, por eso se dibujan en SVG. */
   function starSvg(filled) {
@@ -8780,23 +8801,25 @@
         ),
           t.appendChild(i(e("div", "sp-hr"), 0, 168, 1478, 1)));
         var n = e("div", "dg-btn focusable", "Analizar red");
-        i(n, 52, 188, 190, 60);
+        i(n, 52, 188, 164, 60);
         var r = e("div", "dg-btn dg-report-btn focusable", "Generar reporte");
-        i(r, 254, 188, 230, 60);
+        i(r, 226, 188, 188, 60);
+        var btnSend = e("div", "dg-btn dg-report-btn focusable", "Enviar reporte");
+        i(btnSend, 424, 188, 184, 60);
         var q = e("div", "dg-btn dg-report-btn focusable", "Ver TV en vivo");
-        i(q, 496, 188, 212, 60);
+        i(q, 618, 188, 178, 60);
         /* v3.1.108 — Diagnóstico de Modo Fluido visible de un vistazo: no hace
            falta generar el reporte completo (que consulta la red y tarda hasta
            45 s). Este botón pide solo `ping`, que devuelve el estado del relay,
            la ruta y la copia de ffmpeg, y las últimas líneas del log. */
         var qs = e("div", "dg-btn dg-report-btn focusable", "Ver Modo Fluido");
-        i(qs, 720, 188, 230, 60);
+        i(qs, 806, 188, 194, 60);
         var btnReset = e("div", "dg-btn dg-report-btn focusable", "Nueva Identidad");
-        i(btnReset, 962, 188, 230, 60);
+        i(btnReset, 1010, 188, 200, 60);
         /* v3.1.132 — Reintento manual del registro de renovación de Modo Dev
            (el servicio ya expone devModeRenew; antes no había forma de usarlo). */
         var btnDev = e("div", "dg-btn dg-report-btn focusable", "Renovar Modo Dev");
-        i(btnDev, 1204, 188, 228, 60);
+        i(btnDev, 1220, 188, 212, 60);
         var o = e("div", "dg-summary", 'Pulsa "Analizar red" para empezar.');
         i(o, 52, 262, 1380, 64);
         var s = e("div", "dg-head");
@@ -9366,13 +9389,30 @@
                     for (var rli = 0; rli < rlLog.length; rli++)
                       t.push("  " + Ka(rlLog[rli]));
                   }
+                  var tvModel = "";
+                  try {
+                    var di = window.PalmSystem && window.PalmSystem.deviceInfo;
+                    "string" == typeof di && (di = JSON.parse(di));
+                    tvModel = (di && (di.modelName || di.modelNameAscii)) || "";
+                  } catch (ex) {}
+                  t.push(
+                    "TV: " +
+                      (tvModel ? Ka(tvModel) + " | " : "") +
+                      "webOS " +
+                      (xWebosVersion() || "desconocido")
+                  );
+                  if (xClientErrors.length) {
+                    t.push("", "ERRORES APP (ultimos):");
+                    for (var ei = 0; ei < xClientErrors.length; ei++)
+                      t.push("  " + Ka(xClientErrors[ei]));
+                  }
                   return (
                     t.push(""),
                     t.push(
                       "Privacidad: este reporte no incluye enlaces, tokens, cabeceras ni historial."
                     ),
                     t.push(
-                      "Toma una foto de esta pantalla y envíala al soporte."
+                      "Toma una foto de esta pantalla o usa Enviar reporte."
                     ),
                     t.join("\n")
                   );
@@ -9381,8 +9421,79 @@
               (i.appendChild(r),
                 (t.className = "dg-summary ok"),
                 (t.textContent =
-                  "Reporte listo. Toma una foto de esta pantalla y envíala al soporte."));
+                  "Reporte listo. Toma una foto o pulsa Enviar reporte."));
             })(o, l);
+          }),
+          (btnSend._activate = function () {
+            (o.className = "dg-summary"),
+              (o.textContent = "Recopilando logs y enviando reporte...");
+            var sendText = function (repObj) {
+              Xa.report = repObj;
+              r._activate();
+              var repEl = l.querySelector(".dg-report");
+              var repTxt = (repEl && repEl.textContent) || "";
+              if (!repTxt) {
+                (o.className = "dg-summary bad"),
+                  (o.textContent = "No se pudo armar el reporte.");
+                return rt(btnSend);
+              }
+              o.className = "dg-summary";
+              o.textContent = "Enviando reporte...";
+              P(
+                "sendReport",
+                { report: repTxt },
+                function (err, res) {
+                  if (err || !res || !res.ok) {
+                    (o.className = "dg-summary bad"),
+                      (o.textContent =
+                        "No se pudo enviar: " +
+                        Ka((err && err.message) || (res && res.error) || "sin red"));
+                  } else {
+                    (o.className = "dg-summary ok"),
+                      (o.textContent =
+                        "Reporte enviado (" +
+                        Ka(res.id || "OK") +
+                        ")" +
+                        (res.url ? " — " + Ka(res.url) : ""));
+                  }
+                  rt(btnSend);
+                },
+                2e4
+              );
+            };
+            if (Xa.report && !Xa.report.pending) {
+              return sendText(Xa.report);
+            }
+            P(
+              "liveLog",
+              { events: [] },
+              function (err, data) {
+                var n = window.__xuperViewport || {};
+                var base = Xa.report || {
+                  version:
+                    (document.querySelector(".welcome-version") || {})
+                      .textContent || APP_VERSION,
+                  verdict: "rapido (sin test de red)",
+                  partial: !0,
+                  pending: !1,
+                  screen: {
+                    w: n.w || 0,
+                    h: n.h || 0,
+                    scale: n.scale || 0,
+                    panelW: n.panelW || 0,
+                    panelH: n.panelH || 0,
+                  },
+                  layers: {},
+                  hosts: [],
+                };
+                if (!err && data) {
+                  base.liveLog = data.events || [];
+                  base.proxyStats = data.proxyStats || null;
+                }
+                sendText(base);
+              },
+              8e3
+            );
           }),
           (btnDev._activate = function () {
             (o.className = "dg-summary"),
@@ -9422,6 +9533,7 @@
           }),
           t.appendChild(n),
           t.appendChild(r),
+          t.appendChild(btnSend),
           t.appendChild(q),
           t.appendChild(qs),
           t.appendChild(btnReset),
