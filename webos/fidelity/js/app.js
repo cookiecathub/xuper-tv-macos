@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.143";
+  var APP_VERSION = "3.1.144";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -12485,7 +12485,19 @@
       }
     }
     var i = parseFloat(e);
-    return (Tr = isNaN(i) ? 0 : i);
+    i = isNaN(i) ? 0 : i;
+    /* Piso minimo por motor Chromium: si deviceInfo/sdkVersion devolvio un
+       firmware (ej. 3.61 en 50UP7750PSB con Chrome/79), nunca bajar de la
+       version real de webOS correspondiente al navegador del TV. */
+    try {
+      var ua2 = String((navigator && navigator.userAgent) || "");
+      var cm2 = /Chrome\/(\d+)/i.exec(ua2);
+      var cmMaj2 = cm2 ? parseInt(cm2[1], 10) : 0;
+      if (cmMaj2 >= 87 && i < 7) i = 7;
+      else if (cmMaj2 >= 79 && i < 6) i = 6;
+      else if (cmMaj2 >= 68 && i < 4) i = 4;
+    } catch (ex) {}
+    return (Tr = i);
   }
   function xHevcCapable() {
     if ("boolean" == typeof panelHevc) return panelHevc;
