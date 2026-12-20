@@ -936,11 +936,21 @@ function startHttpApi() {
             report: text,
           })
         : "ID: " + rptId + "\n" + text + "\n";
-    var sendToIp = function (ip) {
+    var sendToIpList = function (ips, idx) {
+      var ip = ips && idx < ips.length ? ips[idx] : "";
       var secure = "https:" === parsed.protocol;
       var mod = secure ? httpsMod : httpMod;
       if (!mod) return fail(e, new Error("Módulo HTTP no disponible"));
       var port = parsed.port || (secure ? 443 : 80);
+      var settled = !1;
+      var retryOrFail = function (err) {
+        if (settled) return;
+        settled = !0;
+        if (ips && idx + 1 < ips.length) {
+          return sendToIpList(ips, idx + 1);
+        }
+        fail(e, err || new Error("Error de red al enviar el reporte"));
+      };
       var req = mod.request(
         {
           hostname: ip || parsed.hostname,
@@ -965,6 +975,8 @@ function startHttpApi() {
             chunks.push(c);
           });
           res.on("end", function () {
+            if (settled) return;
+            settled = !0;
             var raw = Buffer.concat(chunks).toString("utf8").trim();
             if (res.statusCode >= 200 && res.statusCode < 300) {
               var outUrl = "";
@@ -997,25 +1009,25 @@ function startHttpApi() {
           });
         }
       );
-      req.setTimeout(15e3, function () {
+      req.setTimeout(12e3, function () {
         try {
           req.abort();
         } catch (ex) {}
-        fail(e, new Error("Tiempo agotado al enviar el reporte"));
+        retryOrFail(new Error("Tiempo agotado al enviar el reporte"));
       });
       req.on("error", function (err) {
-        fail(e, err || new Error("Error de red al enviar el reporte"));
+        retryOrFail(err);
       });
       req.write(bodyStr);
       req.end();
     };
     if (dnsx && dnsx.resolve) {
       dnsx.resolve(parsed.hostname, function (err, res) {
-        var ip = (!err && res && res.ips && res.ips[0]) || "";
-        sendToIp(ip);
+        var ips = !err && res && res.ips && res.ips.length ? res.ips.slice(0, 3) : [""];
+        sendToIpList(ips, 0);
       });
     } else {
-      sendToIp("");
+      sendToIpList([""], 0);
     }
   }),
   console.log("[xuper-service] started " + pkg.name + " v" + pkg.version));

@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.141";
+  var APP_VERSION = "3.1.142";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -9443,20 +9443,66 @@
                 "sendReport",
                 { report: repTxt },
                 function (err, res) {
-                  if (err || !res || !res.ok) {
-                    (o.className = "dg-summary bad"),
-                      (o.textContent =
-                        "No se pudo enviar: " +
-                        Ka((err && err.message) || (res && res.error) || "sin red"));
-                  } else {
+                  if (!err && res && res.ok) {
                     (o.className = "dg-summary ok"),
                       (o.textContent =
                         "Reporte enviado (" +
                         Ka(res.id || "OK") +
                         ")" +
                         (res.url ? " — " + Ka(res.url) : ""));
+                    return rt(btnSend);
                   }
-                  rt(btnSend);
+                  var svcErr =
+                    ("string" == typeof err ? err : err && err.message) ||
+                    (res && res.error) ||
+                    "sin respuesta del servicio";
+                  /* Respaldo directo desde el navegador del TV (XHR): cubre
+                     TVs webOS 3.x donde OpenSSL de Node no negocia TLS moderno
+                     con Cloudflare Workers. */
+                  try {
+                    var fbId =
+                      "RPT-" +
+                      Math.random().toString(36).slice(2, 6).toUpperCase();
+                    var xhr = new XMLHttpRequest();
+                    xhr.open(
+                      "POST",
+                      "https://xuper-telegram-report.cristianco139.workers.dev/",
+                      !0
+                    );
+                    xhr.timeout = 12e3;
+                    xhr.setRequestHeader("Content-Type", "text/plain;charset=UTF-8");
+                    xhr.onload = function () {
+                      if (xhr.status >= 200 && xhr.status < 300) {
+                        o.className = "dg-summary ok";
+                        o.textContent = "Reporte enviado (" + fbId + ")";
+                      } else {
+                        o.className = "dg-summary bad";
+                        o.textContent =
+                          "No se pudo enviar (" +
+                          xhr.status +
+                          " / " +
+                          Ka(svcErr) +
+                          ")";
+                      }
+                      rt(btnSend);
+                    };
+                    xhr.onerror = xhr.ontimeout = function () {
+                      o.className = "dg-summary bad";
+                      o.textContent = "No se pudo enviar: " + Ka(svcErr);
+                      rt(btnSend);
+                    };
+                    xhr.send(
+                      JSON.stringify({
+                        id: fbId,
+                        version: APP_VERSION,
+                        report: repTxt,
+                      })
+                    );
+                  } catch (ex) {
+                    o.className = "dg-summary bad";
+                    o.textContent = "No se pudo enviar: " + Ka(svcErr);
+                    rt(btnSend);
+                  }
                 },
                 2e4
               );

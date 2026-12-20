@@ -18,8 +18,16 @@
  */
 export default {
   async fetch(request, env) {
+    const cors = {
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+    };
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: cors });
+    }
     if (request.method !== "POST") {
-      return new Response("OK", { status: 200 });
+      return new Response("OK", { status: 200, headers: cors });
     }
     let data;
     try {
@@ -48,13 +56,13 @@ export default {
       const errTxt = await tgRes.text();
       return new Response(
         JSON.stringify({ ok: false, error: errTxt.slice(0, 120) }),
-        { status: 502, headers: { "Content-Type": "application/json" } }
+        { status: 502, headers: { "Content-Type": "application/json", ...cors } }
       );
     }
 
     return new Response(JSON.stringify({ ok: true, id }), {
       status: 200,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...cors },
     });
   },
 };
