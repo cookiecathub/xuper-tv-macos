@@ -349,11 +349,16 @@ function mediaRequest(e, t, r, n) {
     Object.prototype.hasOwnProperty.call(e.headers, c) && (p[c] = e.headers[c]);
   for (c in r || {})
     Object.prototype.hasOwnProperty.call(r, c) && (p[c] = r[c]);
-  /* TV en vivo: firma Content-Auth fresca por petición, con el reloj del
-     CDN calibrado por header Date (el reloj de la TV puede estar desfasado).
-     Si _useOriginalAuth está activo (fallback), conserva la firma original
-     de resolveLive. */
-  if (e.sign && "function" == typeof e.sign.headers && !e._useOriginalAuth) {
+  /* TV en vivo: por defecto conserva la firma fija de resolveLive (comportamiento
+     estable de v3.1.132/v3.1.135). Solo re-firma Content-Auth con el reloj del
+     CDN cuando _resignAuth está activo (tras un 409 o al rotar a backupUrls,
+     para firmar cada CDN de respaldo con su propio authBase). */
+  if (
+    e.sign &&
+    "function" == typeof e.sign.headers &&
+    !e._useOriginalAuth &&
+    (e._resignAuth || (e.hlsState && e.hlsState._resignAuth))
+  ) {
     var sg = e.sign.headers(e.url, Date.now() + clockSkewMs);
     if (sg)
       for (c in sg)
@@ -769,13 +774,16 @@ function forward(e, t, r, n, resignTried) {
               c.socket.setTimeout(0);
             } catch (e) {}
           /* Si el CDN falla (403/409/451 o 5xx como 502/503/530):
-             1) En 403/409/451 con firma: recalibra reloj y re-firma una vez,
-                luego hace fallback a la firma original de resolveLive.
-             2) Si el manifiesto sigue rechazado (403/409/451/5xx), rota a
-                backupUrls.
-             3) Si un segmento /hls/ recibe 403/409/451 o 5xx (502/503/530),
-                rota r.hlsState.url al siguiente CDN de respaldo y reintenta
-                el segmento contra ese host. */
+             1) En 403/409/451 con firma: recalibra reloj y activa _resignAuth
+                para re-firmar una vez (y en 409 lo recuerda en hlsState).
+             2) Si tras re-firmar sigue en 403/409/451 en el CDN primario,
+                vuelve una vez a la firma original de resolveLive.
+             3) Si el manifiesto sigue rechazado (403/409/451/5xx), rota a
+                backupUrls activando _resignAuth para firmar con el authBase
+                del CDN de respaldo.
+             4) Si un segmento /hls/ recibe 403/409/451 o 5xx (502/503/530),
+                rota r.hlsState.url al siguiente CDN de respaldo (con su propio
+                authBase) y reintenta el segmento contra ese host. */
           var isAuthErr =
               403 === o.statusCode ||
               409 === o.statusCode ||
@@ -785,16 +793,24 @@ function forward(e, t, r, n, resignTried) {
             if (r.sign && "function" == typeof r.sign.headers && isAuthErr) {
               if (!resignTried) {
                 noteClock(o.headers);
+                r._resignAuth = !0;
+                409 === o.statusCode && r.hlsState && (r.hlsState._resignAuth = !0);
                 o.resume();
                 p();
                 return forward(e, t, r, n, !0);
               }
-              if (!r._useOriginalAuth && r.headers && r.headers["Content-Auth"]) {
+              if (
+                !r._useOriginalAuth &&
+                !r._rotatedBackup &&
+                r.headers &&
+                r.headers["Content-Auth"]
+              ) {
                 console.log(
                   "[proxy] CDN respondió " +
                     o.statusCode +
                     " tras re-firmar; usando firma original"
                 );
+                r._resignAuth = !1;
                 r._useOriginalAuth = !0;
                 o.resume();
                 p();
@@ -825,6 +841,8 @@ function forward(e, t, r, n, resignTried) {
                 r._maskSni = !1;
                 r._dnsRetry = !1;
                 r._useOriginalAuth = !1;
+                r._resignAuth = !0;
+                r._rotatedBackup = !0;
                 o.resume();
                 p();
                 return forward(e, t, r, n, !1);
@@ -833,7 +851,6 @@ function forward(e, t, r, n, resignTried) {
             if (
               !t.headersSent &&
               r.hlsState &&
-              !r._segBackupTried &&
               r.hlsState.backupUrls &&
               r.hlsState.backupIndex < r.hlsState.backupUrls.length
             ) {
@@ -851,8 +868,9 @@ function forward(e, t, r, n, resignTried) {
                 r.hlsState._maskSni = !1;
                 r.hlsState._dnsRetry = !1;
                 r.hlsState._useOriginalAuth = !1;
+                r.hlsState._resignAuth = !0;
+                r.hlsState._rotatedBackup = !0;
                 if (sbParsed && sbParsed.host && curParsed && curParsed.host) {
-                  r._segBackupTried = !0;
                   r.url =
                     (sbParsed.protocol || curParsed.protocol || "http:") +
                     "//" +
@@ -863,6 +881,8 @@ function forward(e, t, r, n, resignTried) {
                   r._maskSni = !1;
                   r._dnsRetry = !1;
                   r._useOriginalAuth = !1;
+                  r._resignAuth = !0;
+                  r._rotatedBackup = !0;
                   console.log(
                     "[proxy] segmento HTTP " +
                       o.statusCode +
