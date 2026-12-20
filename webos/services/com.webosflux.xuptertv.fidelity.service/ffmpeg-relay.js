@@ -256,7 +256,9 @@ function buildArgs(e, t, r, o, n) {
           "-b:a",
           "160k",
           "-ar",
-          "48000"
+          "48000",
+          "-avoid_negative_ts",
+          "make_zero"
         )
       : (u.push("-map", audioMap(r, !r), "-c", "copy"),
         a || !1 === o.bsf || u.push("-bsf:a", "aac_adtstoasc"),
@@ -402,13 +404,13 @@ var server = http.createServer(function (e, t) {
       l.push({ audio: e.audio, aac: e.aac, bsf: e.bsf, viaProxy: !0 }),
       l.push({ audio: e.audio, aac: e.aac, bsf: e.bsf, viaProxy: !1 });
   }
+  /* Modo Fluido transcodifica solo el audio a AAC estereo (aresample=async=1)
+     manteniendo el video en copy: evita pantallas sin audio (AC3/EAC3/DTS)
+     y corrige la deriva de PTS en peliculas largas. Si fallara, cae a copia. */
   (u
     ? f({ audio: i, aac: !0, bsf: !1 })
-    : "ts" === a
-      ? (f({ audio: i, aac: !1, bsf: !0 }),
-        f({ audio: 0, aac: !0, bsf: !1 }))
-      : (f({ audio: i, aac: !1, bsf: !0 }),
-        f({ audio: i, aac: !0, bsf: !1 })),
+    : (f({ audio: i, aac: !0, bsf: !1 }),
+      f({ audio: i, aac: !1, bsf: !0 })),
     stopCurrent(),
     (startDeadline = Date.now() + START_BUDGET_MS),
     (function e(r) {
