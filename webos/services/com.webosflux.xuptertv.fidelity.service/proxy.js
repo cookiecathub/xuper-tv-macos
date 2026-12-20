@@ -130,10 +130,12 @@ function normalizeBackups(e) {
   return t;
 }
 function add(e, t, r, n, o, live, is247, sign) {
+  var bList = normalizeBackups(o);
+  if (live && e && bList.length && -1 === bList.indexOf(e)) bList.push(e);
   var s = crypto.randomBytes(12).toString("hex"),
     a = {
       url: e,
-      backupUrls: normalizeBackups(o),
+      backupUrls: bList,
       backupIndex: 0,
       headers: t || {},
       sign: sign || null,
@@ -840,7 +842,9 @@ function forward(e, t, r, n, resignTried) {
               if (!resignTried) {
                 noteClock(o.headers);
                 r._resignAuth = !0;
-                409 === o.statusCode && r.hlsState && (r.hlsState._resignAuth = !0);
+                (403 === o.statusCode || 409 === o.statusCode) &&
+                  r.hlsState &&
+                  (r.hlsState._resignAuth = !0);
                 o.resume();
                 p();
                 return forward(e, t, r, n, !0);
@@ -857,6 +861,7 @@ function forward(e, t, r, n, resignTried) {
                     " tras re-firmar; usando firma original"
                 );
                 r._resignAuth = !1;
+                r.hlsState && (r.hlsState._resignAuth = !1);
                 r._useOriginalAuth = !0;
                 o.resume();
                 p();
@@ -868,8 +873,11 @@ function forward(e, t, r, n, resignTried) {
               r.url &&
               /\.m3u8/i.test(r.url) &&
               r.backupUrls &&
-              r.backupIndex < r.backupUrls.length
+              r.backupUrls.length &&
+              (r._backupTries || 0) < r.backupUrls.length
             ) {
+              if (r.backupIndex >= r.backupUrls.length) r.backupIndex = 0;
+              r._backupTries = (r._backupTries || 0) + 1;
               var bItem = r.backupUrls[r.backupIndex++],
                 bUrl =
                   bItem && "string" == typeof bItem ? bItem : bItem && bItem.url;
@@ -899,8 +907,12 @@ function forward(e, t, r, n, resignTried) {
               !t.headersSent &&
               r.hlsState &&
               r.hlsState.backupUrls &&
-              r.hlsState.backupIndex < r.hlsState.backupUrls.length
+              r.hlsState.backupUrls.length &&
+              (r._backupTries || 0) < r.hlsState.backupUrls.length
             ) {
+              if (r.hlsState.backupIndex >= r.hlsState.backupUrls.length)
+                r.hlsState.backupIndex = 0;
+              r._backupTries = (r._backupTries || 0) + 1;
               var sbItem = r.hlsState.backupUrls[r.hlsState.backupIndex++],
                 sbUrl =
                   sbItem && "string" == typeof sbItem
