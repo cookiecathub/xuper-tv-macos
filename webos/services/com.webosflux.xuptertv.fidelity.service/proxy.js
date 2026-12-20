@@ -720,6 +720,52 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
         Object.prototype.hasOwnProperty.call(seqState.hlsSeqMap, mk) &&
           seqState.hlsSeqMap[mk] < newMs - 60 &&
           delete seqState.hlsSeqMap[mk];
+      /* Si hubo rotación de CDN en vivo a mitad de reproducción, se inserta
+         #EXT-X-DISCONTINUITY en el primer segmento del CDN nuevo mientras
+         siga en la ventana para que Starfish reinicie PTS/PCR sin err=3. */
+      if (seqState._cdnSwitched) {
+        seqState._cdnSwitched = !1;
+        seqState._discStartKey = segKeys[0] || "";
+      }
+      if (seqState._discStartKey) {
+        var discIdx = segKeys.indexOf(seqState._discStartKey);
+        if (discIdx > 0) {
+          var seenSeg = 0,
+            insAt = -1;
+          for (i2 = 0; i2 < n.length; i2++) {
+            s2 = n[i2] || "";
+            if (s2 && "#" !== s2.charAt(0)) {
+              if (seenSeg === discIdx) {
+                insAt = i2;
+                break;
+              }
+              seenSeg++;
+            }
+          }
+          if (insAt > 0) {
+            if (0 === (n[insAt - 1] || "").indexOf("#EXTINF")) insAt--;
+            if (0 !== (n[insAt - 1] || "").indexOf("#EXT-X-DISCONTINUITY"))
+              n.splice(insAt, 0, "#EXT-X-DISCONTINUITY");
+          }
+        } else if (discIdx < 0) {
+          seqState._discStartKey = "";
+          seqState._discBaseSeq = (seqState._discBaseSeq || 0) + 1;
+        }
+      }
+      if (seqState._discBaseSeq > 0) {
+        var dsLine = -1;
+        for (i2 = 0; i2 < n.length; i2++)
+          if (0 === (n[i2] || "").indexOf("#EXT-X-DISCONTINUITY-SEQUENCE:")) {
+            dsLine = i2;
+            break;
+          }
+        if (dsLine >= 0) {
+          var baseDs = parseInt(n[dsLine].slice(30), 10) || 0;
+          n[dsLine] = "#EXT-X-DISCONTINUITY-SEQUENCE:" + (baseDs + seqState._discBaseSeq);
+        } else {
+          n.splice(msLineAt >= 0 ? msLineAt + 1 : 1, 0, "#EXT-X-DISCONTINUITY-SEQUENCE:" + seqState._discBaseSeq);
+        }
+      }
     }
   }
   return n.join("\n");
@@ -843,6 +889,7 @@ function forward(e, t, r, n, resignTried) {
                 r._useOriginalAuth = !1;
                 r._resignAuth = !0;
                 r._rotatedBackup = !0;
+                r.hlsState && (r.hlsState._cdnSwitched = !0);
                 o.resume();
                 p();
                 return forward(e, t, r, n, !1);
@@ -870,6 +917,7 @@ function forward(e, t, r, n, resignTried) {
                 r.hlsState._useOriginalAuth = !1;
                 r.hlsState._resignAuth = !0;
                 r.hlsState._rotatedBackup = !0;
+                r.hlsState._cdnSwitched = !0;
                 if (sbParsed && sbParsed.host && curParsed && curParsed.host) {
                   r.url =
                     (sbParsed.protocol || curParsed.protocol || "http:") +
