@@ -1,9 +1,9 @@
 {
-  "version": "3.1.142",
+  "version": "3.1.143",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.142/com.webosflux.xuptertv.fidelity_3.1.142_all.ipk",
-  "sha256": "29db642d5c11ddd582450f56a3d20bafeb9261b5befc95f94e4b903576adc066",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.143/com.webosflux.xuptertv.fidelity_3.1.143_all.ipk",
+  "sha256": "6337ae7bf66585d5c44e469748acf1ee5908b60f29986e60b36eebf980cf849b",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -17,7 +17,7 @@
     "3.1.135": "e9905a26e71d3bce3ace86d8228b149ab29a2a0fb9b8bf314b2b73b52a638d9f",
     "3.1.136": "885b4b22da0ede86dbe85325305dedfff005e7057fbe62801fcf73b0f3b826d9"
   },
-  "changelog": "v3.1.142: Diagnostico -> Enviar reporte: (1) Muestra el error real cuando falla en lugar de ocultarlo como 'sin red'. (2) sendReport en el servicio reintenta hasta 3 IPs Anycast resueltas por DoH. (3) Si el servicio falla (p. ej. TLS antiguo de Node en webOS 3.x), la app hace respaldo automatico por XHR directo desde el navegador del TV. Mantiene v3.1.141 y anteriores.",
+  "changelog": "v3.1.143: (1) Corrige la deteccion de version webOS en modelos como 50UP7750PSB (webOS 6.0): ya no lee webOS.systemInfo.version (que devolvia la version de firmware '03.61' haciendo que Modo Fluido pidiera fMP4 y quedara solo con audio sin imagen), usando platformVersion / Chromium para usar MPEG-TS en webOS 4+. (2) Peliculas y series largas: baja el umbral del detector de tirones de 45 a 24 cuadros descartados en 8 s para recuperar fluidez antes. Mantiene v3.1.142 y anteriores.",
   "releaseDate": "2026-12-20",
   "releasedAt": "2026-12-20T00:00:00Z"
 }

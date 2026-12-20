@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.142";
+  var APP_VERSION = "3.1.143";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -12427,11 +12427,14 @@
   function xWebosVersion() {
     if (null !== Tr) return Tr;
     var e = "";
+    /* No leer `webOS.systemInfo.version` ni `deviceInfo.version`: en modelos
+       como 50UP7750PSB (webOS 6.0) devuelven la versión de firmware ("03.61")
+       en vez de la plataforma y la app pide fMP4 en Modo Fluido (solo audio). */
     try {
       window.webOS &&
         window.webOS.systemInfo &&
-        window.webOS.systemInfo.version &&
-        (e = String(window.webOS.systemInfo.version));
+        window.webOS.systemInfo.platformVersion &&
+        (e = String(window.webOS.systemInfo.platformVersion));
     } catch (t) {
       e = "";
     }
@@ -14806,7 +14809,7 @@
                         vodStutterDropped = stDropped;
                         vodStutterAt = stNow;
                         if (
-                          stDelta >= 45 &&
+                          stDelta >= 24 &&
                           (xe.currentTime || 0) > 20 &&
                           stNow > vodStutterCooldown &&
                           vodStutterFixes < 6
