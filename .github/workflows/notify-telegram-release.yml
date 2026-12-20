@@ -13,6 +13,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TELEGRAM_THREAD_ID: ${{ secrets.TELEGRAM_THREAD_ID }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EVENT_TAG: ${{ github.event.release.tag_name }}
@@ -28,6 +29,7 @@ jobs:
               console.error("Faltan secrets TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID");
               process.exit(1);
             }
+            if (!/^[1-9][0-9]*$/.test(process.env.TELEGRAM_THREAD_ID || "")) { console.error("Falta o es invalido TELEGRAM_THREAD_ID"); process.exit(1); }
 
             function getLatestRelease(cb) {
               if (process.env.EVENT_TAG) {
@@ -70,6 +72,7 @@ jobs:
 
               const payload = JSON.stringify({
                 chat_id: chatId,
+                message_thread_id: Number(process.env.TELEGRAM_THREAD_ID),
                 text,
                 disable_web_page_preview: true
               });
