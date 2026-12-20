@@ -30,7 +30,8 @@
         { "name": "setSession", "public": false },
         { "name": "setBearer", "public": false },
         { "name": "devModeStatus", "public": false },
-        { "name": "devModeRenew", "public": false }
+        { "name": "devModeRenew", "public": false },
+        { "name": "sendReport", "public": false }
       ]
     }
   ]

@@ -911,6 +911,113 @@ function startHttpApi() {
       });
     }
   }),
+  /* v3.1.137 — Envío de reportes de diagnóstico (logs) desde cualquier TV.
+     Si se configura REPORT_WEBHOOK_URL (p. ej. un Cloudflare Worker que reenvía
+     al bot de Telegram), hace POST JSON con el reporte. Si está vacío, sube
+     el reporte anonimizado a paste.rs y devuelve un enlace corto + código. */
+  service.register("sendReport", function (e) {
+    var p = e.payload || {};
+    var text = String(p.report || "").slice(0, 32768);
+    if (!text) return fail(e, new Error("Reporte vacío"));
+    var REPORT_WEBHOOK_URL = "https://xuper-telegram-report.cristianco139.workers.dev/";
+    var targetUrl = String(p.endpointUrl || REPORT_WEBHOOK_URL || "").trim();
+    var mode = targetUrl ? "webhook" : "paste";
+    if (!targetUrl) targetUrl = "https://paste.rs/";
+    var parsed = urlmod.parse(targetUrl);
+    if (!parsed || !parsed.hostname)
+      return fail(e, new Error("Destino de reporte inválido"));
+    var rptId =
+      "RPT-" + Math.random().toString(36).slice(2, 6).toUpperCase();
+    var bodyStr =
+      "webhook" === mode
+        ? JSON.stringify({
+            id: rptId,
+            version: pkg.version,
+            report: text,
+          })
+        : "ID: " + rptId + "\n" + text + "\n";
+    var sendToIp = function (ip) {
+      var secure = "https:" === parsed.protocol;
+      var mod = secure ? httpsMod : httpMod;
+      if (!mod) return fail(e, new Error("Módulo HTTP no disponible"));
+      var port = parsed.port || (secure ? 443 : 80);
+      var req = mod.request(
+        {
+          hostname: ip || parsed.hostname,
+          servername: parsed.hostname,
+          rejectUnauthorized: !1,
+          port: port,
+          path: parsed.path || "/",
+          method: "POST",
+          headers: {
+            Host: parsed.host || parsed.hostname,
+            "Content-Type":
+              "webhook" === mode
+                ? "application/json; charset=utf-8"
+                : "text/plain; charset=utf-8",
+            "Content-Length": Buffer.byteLength(bodyStr, "utf8"),
+            "User-Agent": "XuperTV-webOS/" + pkg.version,
+          },
+        },
+        function (res) {
+          var chunks = [];
+          res.on("data", function (c) {
+            chunks.push(c);
+          });
+          res.on("end", function () {
+            var raw = Buffer.concat(chunks).toString("utf8").trim();
+            if (res.statusCode >= 200 && res.statusCode < 300) {
+              var outUrl = "";
+              if ("paste" === mode) {
+                var m = raw.match(/https?:\/\/\S+/);
+                outUrl = m ? m[0] : raw.slice(0, 120);
+              } else {
+                try {
+                  var j = JSON.parse(raw);
+                  outUrl = (j && (j.url || j.id)) || "";
+                } catch (ex) {}
+              }
+              respond(e, null, {
+                ok: !0,
+                id: rptId,
+                mode: mode,
+                url: outUrl,
+              });
+            } else {
+              fail(
+                e,
+                new Error(
+                  "No se pudo enviar (" +
+                    res.statusCode +
+                    ")" +
+                    (raw ? ": " + raw.slice(0, 80) : "")
+                )
+              );
+            }
+          });
+        }
+      );
+      req.setTimeout(15e3, function () {
+        try {
+          req.abort();
+        } catch (ex) {}
+        fail(e, new Error("Tiempo agotado al enviar el reporte"));
+      });
+      req.on("error", function (err) {
+        fail(e, err || new Error("Error de red al enviar el reporte"));
+      });
+      req.write(bodyStr);
+      req.end();
+    };
+    if (dnsx && dnsx.resolve) {
+      dnsx.resolve(parsed.hostname, function (err, res) {
+        var ip = (!err && res && res.ips && res.ips[0]) || "";
+        sendToIp(ip);
+      });
+    } else {
+      sendToIp("");
+    }
+  }),
   console.log("[xuper-service] started " + pkg.name + " v" + pkg.version));
 
 /* API local de respaldo: se arranca después de registrar todos los métodos. */
