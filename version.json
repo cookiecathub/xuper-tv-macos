@@ -1,9 +1,9 @@
 {
-  "version": "3.1.135",
+  "version": "3.1.136",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.135/com.webosflux.xuptertv.fidelity_3.1.135_all.ipk",
-  "sha256": "9eb1f14a4cf6cfd58c3a4c33f16977f8e79e44885c4db2b0029d337e6a15881b",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.136/com.webosflux.xuptertv.fidelity_3.1.136_all.ipk",
+  "sha256": "6f7f4ed788e3b5b35dbbf83159a1ae0d2517abc27a9b86766c98eaa0add46654",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -14,9 +14,10 @@
     "3.1.132": "e39eab7ea05aa938bffb08853bfe1ed9a8d4ee4851c996a646106d20bf279a77",
     "3.1.133": "b53d43b7594b1a3f4d2d5ead1128cb9a12a8f75aa6d03aaf4b1c10aa9f11b563",
     "3.1.134": "c47aaf5c76e3330c99bf384dc66a35c111fa4b139c944f7727ea2fdc99fd0087",
-    "3.1.135": "e9905a26e71d3bce3ace86d8228b149ab29a2a0fb9b8bf314b2b73b52a638d9f"
+    "3.1.135": "e9905a26e71d3bce3ace86d8228b149ab29a2a0fb9b8bf314b2b73b52a638d9f",
+    "3.1.136": "885b4b22da0ede86dbe85325305dedfff005e7057fbe62801fcf73b0f3b826d9"
   },
-  "changelog": "v3.1.135: corrige la regresion de TV en vivo de la v3.1.134. Se restaura la firma Content-Auth del resolve (la firma por peticion provocaba HTTP 409/503 en varias redes y el canal no abria) y se evita que peticiones tardias del canal anterior roben el token activo del proxy y corten el canal nuevo al cambiar de canal. Se mantiene el arreglo de pantalla completa de la v3.1.134: al montar una senal nueva no se envia /media/abort ni abortMedia. Mantiene v3.1.133 y anteriores.",
+  "changelog": "v3.1.136: corrige el congelamiento y corte de TV en vivo a los ~30-70 s. El CDN de vivo valida la frescura de Content-Auth (start_moment/sign2) y responde HTTP 409 cuando la firma envejece; en el televisor el desfasaje de su reloj respecto al CDN hacia que venciera antes. El proxy ahora re-firma Content-Auth en cada peticion de manifiesto y segmento usando la hora del CDN calibrada con su header Date, y ante 403/409/451 recalibra y reintenta una sola vez por peticion. Se mantienen el arreglo de pantalla completa y la proteccion de tokens de v3.1.135. Mantiene v3.1.133 y anteriores.",
   "releaseDate": "2026-12-19",
   "releasedAt": "2026-12-19T00:00:00Z"
 }

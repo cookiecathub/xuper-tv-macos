@@ -600,11 +600,33 @@ function startHttpApi() {
                 if (r4) return fail(e, r4);
                 var chName = String((a2 && a2.name) || (r && r.name) || "");
                 var is247 = /24[\s\/-]?7/i.test(chName);
-                var s4 = proxy.add(a2.url, a2.headers, 0, t, a2.backupUrls, !0, is247);
-                ((a2.proxyPath =
-                  proxy.baseUrl() + "/media/" + s4 + "/stream.m3u8"),
-                  (a2.isHls = !0),
-                  respond(e, null, a2));
+                var liveSign = a2.sign
+                  ? {
+                      headers: function (u, now) {
+                        return magis.liveSignHeaders(a2.sign, u, now);
+                      },
+                    }
+                  : null;
+                var s4 = proxy.add(
+                  a2.url,
+                  a2.headers,
+                  0,
+                  t,
+                  a2.backupUrls,
+                  !0,
+                  is247,
+                  liveSign
+                );
+                a2.proxyPath = proxy.baseUrl() + "/media/" + s4 + "/stream.m3u8";
+                a2.isHls = !0;
+                /* El contexto de firma es interno del servicio; no viaja a
+                   la app en la respuesta de Luna. */
+                var livePayload = {};
+                for (var pk in a2)
+                  Object.prototype.hasOwnProperty.call(a2, pk) &&
+                    "sign" !== pk &&
+                    (livePayload[pk] = a2[pk]);
+                respond(e, null, livePayload);
               });
             });
           },

@@ -27,6 +27,11 @@ var http = require("http"),
   }),
   activeToken = null,
   activeUpstreams = [],
+  /* Diferencia entre la hora del CDN (header Date) y la del televisor.
+     El CDN de vivo valida start_moment/sign2 con su propio reloj; firmar
+     con el reloj de la TV por adelantado devuelve 409. Se calibra con la
+     primera respuesta real del CDN, sin pedidos extra. */
+  clockSkewMs = 0,
   TS_PACKET_BYTES = 188,
   HLS_SEGMENT_SECONDS = 10,
   /* Contadores de diagnóstico: permiten saber desde la app si los cortes son
@@ -80,6 +85,11 @@ function killActiveStreams() {
     destroyConnection(activeUpstreams.shift());
   }
 }
+function noteClock(e) {
+  if (!e || !e.date) return;
+  var t = Date.parse(e.date);
+  t > 0 && (clockSkewMs = t - Date.now());
+}
 function remember(e, t) {
   for (tokens[e] = t, order.push(e); order.length > MAX_TOKENS;) {
     var r = order.shift();
@@ -119,13 +129,14 @@ function normalizeBackups(e) {
   }
   return t;
 }
-function add(e, t, r, n, o, live, is247) {
+function add(e, t, r, n, o, live, is247, sign) {
   var s = crypto.randomBytes(12).toString("hex"),
     a = {
       url: e,
       backupUrls: normalizeBackups(o),
       backupIndex: 0,
       headers: t || {},
+      sign: sign || null,
       duration: Number(r) || 0,
       contentLength: 0,
       lengthWaiters: null,
@@ -338,6 +349,15 @@ function mediaRequest(e, t, r, n) {
     Object.prototype.hasOwnProperty.call(e.headers, c) && (p[c] = e.headers[c]);
   for (c in r || {})
     Object.prototype.hasOwnProperty.call(r, c) && (p[c] = r[c]);
+  /* TV en vivo: firma Content-Auth fresca por petición, con el reloj del
+     CDN calibrado por header Date (el reloj de la TV puede estar desfasado).
+     La firma estática del resolve vence a los ~30-70 s y el CDN responde 409. */
+  if (e.sign && "function" == typeof e.sign.headers) {
+    var sg = e.sign.headers(e.url, Date.now() + clockSkewMs);
+    if (sg)
+      for (c in sg)
+        Object.prototype.hasOwnProperty.call(sg, c) && (p[c] = sg[c]);
+  }
   var d = l ? 443 : 80,
     h = u && "80" === o.port ? 443 : o.port || d;
   (p.Host = o.host || s + (h !== d ? ":" + h : ""));
@@ -698,7 +718,7 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
   }
   return n.join("\n");
 }
-function forward(e, t, r, n) {
+function forward(e, t, r, n, resignTried) {
   if (activeToken !== n) {
     var curTok = activeToken && tokens[activeToken],
       newTok = tokens[n];
@@ -736,6 +756,7 @@ function forward(e, t, r, n) {
             try {
               o.socket.setNoDelay(!0);
             } catch (e) {}
+          noteClock(o.headers);
           (stats.reqs++,
             (stats.lastStatus = o.statusCode || 0),
             (stats.lastAt = Date.now()),
@@ -744,6 +765,20 @@ function forward(e, t, r, n) {
             try {
               c.socket.setTimeout(0);
             } catch (e) {}
+          /* Si el CDN rechaza la firma por reloj (403/409/451), se
+             recalibra con su header Date y se reintenta una sola vez con
+             Content-Auth re-firmado. Cubre TVs con el reloj muy desfasado. */
+          if (
+            r.sign &&
+            "function" == typeof r.sign.headers &&
+            !resignTried &&
+            (403 === o.statusCode || 409 === o.statusCode || 451 === o.statusCode)
+          ) {
+            noteClock(o.headers);
+            o.resume();
+            p();
+            return forward(e, t, r, n, !0);
+          }
           if (
             !r._maskSni &&
             isCacheFlyHost(urlmod.parse(r.url || "").hostname, s) &&
@@ -1140,6 +1175,7 @@ function handler(e, t) {
         isLive: s.isLive,
         is247: s.is247,
         hlsState: s,
+        sign: s.sign || null,
       },
       o[1]
     );
