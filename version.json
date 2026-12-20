@@ -1,9 +1,9 @@
 {
-  "version": "3.1.139",
+  "version": "3.1.140",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.139/com.webosflux.xuptertv.fidelity_3.1.139_all.ipk",
-  "sha256": "4100f1c04877eb9bc5bfd7bc5ab07d6e7725b509e88ccd364a92dc9a3974fddf",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.140/com.webosflux.xuptertv.fidelity_3.1.140_all.ipk",
+  "sha256": "8f1b717b28684cf8b0a8a3c1ab9902ec8491b54dad7e2d76e81b613e8971336f",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -17,7 +17,7 @@
     "3.1.135": "e9905a26e71d3bce3ace86d8228b149ab29a2a0fb9b8bf314b2b73b52a638d9f",
     "3.1.136": "885b4b22da0ede86dbe85325305dedfff005e7057fbe62801fcf73b0f3b826d9"
   },
-  "changelog": "v3.1.139: (1) TV en vivo: restaura por defecto la firma fija de resolveLive (comportamiento estable de v3.1.132/v3.1.135) y activa la re-firma con reloj del CDN solo si el CDN responde 409 o al rotar a backupUrls (firmando cada CDN de respaldo con su propio authBase, nunca con el del primario). (2) Permite probar todos los backupUrls en segmentos /hls/ ante 502/503/530/403. Mantiene v3.1.138 y anteriores.",
+  "changelog": "v3.1.140: TV en vivo: al rotar de CDN en medio de la reproduccion (backupUrls), rewriteHlsManifest inserta #EXT-X-DISCONTINUITY y actualiza #EXT-X-DISCONTINUITY-SEQUENCE para que el decodificador nativo de webOS reinicie PTS/PCR sin disparar MEDIA_ERR_DECODE (err=3). Mantiene v3.1.139 y anteriores.",
   "releaseDate": "2026-12-20",
   "releasedAt": "2026-12-20T00:00:00Z"
 }
