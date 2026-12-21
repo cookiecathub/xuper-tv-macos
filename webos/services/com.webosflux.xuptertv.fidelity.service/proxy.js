@@ -920,8 +920,13 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               403 === o.statusCode ||
               409 === o.statusCode ||
               451 === o.statusCode,
-            isServerErr = o.statusCode >= 500;
-          if (isAuthErr || isServerErr) {
+            isServerErr = o.statusCode >= 500,
+            isDeadManifest =
+              (404 === o.statusCode || 410 === o.statusCode) &&
+              !r.hlsState &&
+              r.url &&
+              /\.m3u8/i.test(r.url);
+          if (isAuthErr || isServerErr || isDeadManifest) {
             if (
               isAuthErr &&
               r.sign &&
