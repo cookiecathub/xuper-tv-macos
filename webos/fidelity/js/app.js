@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.147";
+  var APP_VERSION = "3.1.148";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -8930,15 +8930,20 @@
                     si < ps.seg.length;
                     si++
                   ) {
-                    var sg = ps.seg[si] || {};
+                    var sg = ps.seg[si] || {},
+                      sgLen = sg.len || 0;
                     segTxt.push(
                       "hace " +
                       Math.max(0, Math.round((Date.now() - (sg.at || 0)) / 1e3)) +
-                      "s c=" +
+                      "s " +
+                      (sg.k ? sg.k + " " : "") +
+                      "c=" +
                       (sg.code || 0) +
                       " " +
-                      Math.round((sg.len || 0) / 1024) +
-                      "KB " +
+                      (sgLen > 0 && sgLen < 1024
+                        ? sgLen + "B"
+                        : Math.round(sgLen / 1024) + "KB") +
+                      " " +
                       (sg.ms || 0) +
                       "ms" +
                       (sg.err ? " " + Ka(sg.err) : "")
@@ -9318,6 +9323,7 @@
                       (ps.timeouts || 0) +
                       " | HTTP>=400 " +
                       (ps.badStatus || 0) +
+                      (ps.re409 ? " (reintentos 409: " + ps.re409 + ")" : "") +
                       (ps.lastError ? " | ultimo: " + Ka(ps.lastError) : "")
                     );
                   var hlsR = e.proxyStats && e.proxyStats.hls;
@@ -9357,18 +9363,23 @@
                       sri < segR.length;
                       sri++
                     ) {
-                      var srh = segR[sri] || {};
+                      var srh = segR[sri] || {},
+                        srhLen = srh.len || 0;
                       segRTxt.push(
                         "hace " +
                         Math.max(
                           0,
                           Math.round((Date.now() - (srh.at || 0)) / 1e3)
                         ) +
-                        "s c=" +
+                        "s " +
+                        (srh.k ? srh.k + " " : "") +
+                        "c=" +
                         (srh.code || 0) +
                         " " +
-                        Math.round((srh.len || 0) / 1024) +
-                        "KB " +
+                        (srhLen > 0 && srhLen < 1024
+                          ? srhLen + "B"
+                          : Math.round(srhLen / 1024) + "KB") +
+                        " " +
                         (srh.ms || 0) +
                         "ms" +
                         (srh.err ? " " + Ka(srh.err) : "")
@@ -15465,7 +15476,10 @@
         ev: ev,
         t: Math.round((Number(xe && xe.currentTime) || 0) * 10) / 10,
         rs: (xe && xe.readyState) || 0,
-        err: (xe && xe.error && xe.error.code) || 0,
+        err:
+          "zap" === ev && (!xe || !xe.getAttribute("src"))
+            ? 0
+            : (xe && xe.error && xe.error.code) || 0,
         buf: b && b.length ? Math.round(b.end(b.length - 1)) : 0,
         /* Rango del buffer y estado de red: solo diagnóstico, permite ver si
            el congelamiento es un hueco de buffer (b0) o una espera de red. */

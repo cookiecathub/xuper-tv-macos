@@ -46,6 +46,7 @@ var http = require("http"),
     errors: 0,
     timeouts: 0,
     badStatus: 0,
+    re409: 0,
     lastError: "",
     lastStatus: 0,
     lastAt: 0,
@@ -934,6 +935,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               !resignTried
             ) {
               noteClock(o.headers, reqHost);
+              409 === o.statusCode && stats.re409++;
               o.resume();
               p();
               return forward(e, t, r, n, !0, backupTries, refreshTried);
@@ -945,6 +947,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               "function" == typeof r.sign.refresh &&
               !refreshTried
             ) {
+              409 === o.statusCode && stats.re409++;
               console.log(
                 "[proxy] CDN respondió " +
                   o.statusCode +
@@ -1304,6 +1307,7 @@ function noteSegBegin(path, res) {
   var rec = {
     at: Date.now(),
     p: String(path || "").slice(-26),
+    k: /\.m3u8(?:$|\?)/i.test(String(path || "")) ? "m3u8" : "ts",
     code: 0,
     len: 0,
     ms: 0,
@@ -1488,6 +1492,7 @@ module.exports = {
       errors: stats.errors,
       timeouts: stats.timeouts,
       badStatus: stats.badStatus,
+      re409: stats.re409,
       lastError: stats.lastError,
       lastStatus: stats.lastStatus,
       lastAt: stats.lastAt,
