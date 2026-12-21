@@ -32,6 +32,11 @@ var http = require("http"),
      con el reloj de la TV por adelantado devuelve 409. Se calibra con la
      primera respuesta real del CDN, sin pedidos extra. */
   clockSkewMs = 0,
+  /* Reloj del CDN por host: los manifiestos (Cloudflare) y los segmentos
+     (CacheFly) tienen relojes distintos con desfases de 1-2 s. Si un
+     segmento recalibra el reloj del manifiesto, start_moment queda atrasado y
+     el manifiesto responde 409. Cada host se firma con su propio Date. */
+  clockByHost = {},
   TS_PACKET_BYTES = 188,
   HLS_SEGMENT_SECONDS = 10,
   /* Contadores de diagnóstico: permiten saber desde la app si los cortes son
@@ -85,10 +90,80 @@ function killActiveStreams() {
     destroyConnection(activeUpstreams.shift());
   }
 }
-function noteClock(e) {
+function noteClock(e, host) {
   if (!e || !e.date) return;
   var t = Date.parse(e.date);
-  t > 0 && (clockSkewMs = t - Date.now());
+  /* El CDN valida start_moment contra el reloj de su edge y devuelve 409 si la
+     firma llega atrasada; el header Date solo tiene precisión de segundos y la
+     latencia del DoH/edge puede superar 1-2 s. Un margen de +30 s absorbe la
+     truncación, la latencia y el desfase entre edges (el CDN acepta hasta +1 h
+     comprobado en pruebas reales). */
+  if (t > 0) {
+    var skew = t + 3e4 - Date.now();
+    clockSkewMs = skew;
+    host && (clockByHost[String(host).toLowerCase()] = skew);
+  }
+}
+/* Renueva el token de la sesión de TV en vivo por el portal cuando el CDN
+   rechaza la firma incluso después de re-firmar (el token de reproducción
+   caduca o queda bloqueado a los ~40-60 s). La URL del proxy no cambia: se
+   actualiza la entrada del token para que manifiesto y segmentos sigan
+   usando la misma ruta del reproductor. */
+function refreshLiveToken(r, n, cb) {
+  var entry = tokens[n] || r,
+    sign = (r && r.sign) || (entry && entry.sign);
+  if (!entry || !sign || "function" != typeof sign.refresh)
+    return cb(new Error("sin renovación de token"));
+  if (entry._refreshWaiters) {
+    entry._refreshWaiters.push(cb);
+    return;
+  }
+  entry._refreshWaiters = [cb];
+  var done = function (err, fresh) {
+    var waiters = entry._refreshWaiters || [];
+    entry._refreshWaiters = null;
+    if (!err && fresh) {
+      if (fresh.url) {
+        entry.url = fresh.url;
+        entry.resolvedIp = "";
+      }
+      if (fresh.headers) entry.headers = fresh.headers;
+      if (fresh.backupUrls) {
+        var nb = normalizeBackups(fresh.backupUrls);
+        if (entry.url && nb.length) {
+          var has = !1;
+          for (var bi = 0; bi < nb.length; bi++)
+            if (nb[bi] && nb[bi].url === entry.url) {
+              has = !0;
+              break;
+            }
+          has || nb.push({ url: entry.url, headers: null });
+        }
+        entry.backupUrls = nb;
+        entry.backupIndex = 0;
+      }
+      entry._maskSni = !1;
+      entry._retriedProtocol = !1;
+      entry._dnsRetry = !1;
+      console.log("[proxy] token de TV en vivo renovado por el portal");
+    } else {
+      console.log(
+        "[proxy] no se pudo renovar el token de TV en vivo: " +
+          ((err && err.message) || "sin respuesta")
+      );
+    }
+    for (var i = 0; i < waiters.length; i++)
+      try {
+        waiters[i](err, fresh);
+      } catch (e) {}
+  };
+  try {
+    sign.refresh(function (err, fresh) {
+      done(err, fresh);
+    });
+  } catch (e) {
+    done(e);
+  }
 }
 function remember(e, t) {
   for (tokens[e] = t, order.push(e); order.length > MAX_TOKENS;) {
@@ -131,7 +206,15 @@ function normalizeBackups(e) {
 }
 function add(e, t, r, n, o, live, is247, sign) {
   var bList = normalizeBackups(o);
-  if (live && e && bList.length && -1 === bList.indexOf(e)) bList.push(e);
+  if (live && e && bList.length) {
+    var hasPrimary = !1;
+    for (var bi = 0; bi < bList.length; bi++)
+      if (bList[bi] && bList[bi].url === e) {
+        hasPrimary = !0;
+        break;
+      }
+    hasPrimary || bList.push({ url: e, headers: null });
+  }
   var s = crypto.randomBytes(12).toString("hex"),
     a = {
       url: e,
@@ -351,17 +434,17 @@ function mediaRequest(e, t, r, n) {
     Object.prototype.hasOwnProperty.call(e.headers, c) && (p[c] = e.headers[c]);
   for (c in r || {})
     Object.prototype.hasOwnProperty.call(r, c) && (p[c] = r[c]);
-  /* TV en vivo: por defecto conserva la firma fija de resolveLive (comportamiento
-     estable de v3.1.132/v3.1.135). Solo re-firma Content-Auth con el reloj del
-     CDN cuando _resignAuth está activo (tras un 409 o al rotar a backupUrls,
-     para firmar cada CDN de respaldo con su propio authBase). */
-  if (
-    e.sign &&
-    "function" == typeof e.sign.headers &&
-    !e._useOriginalAuth &&
-    (e._resignAuth || (e.hlsState && e.hlsState._resignAuth))
-  ) {
-    var sg = e.sign.headers(e.url, Date.now() + clockSkewMs);
+  /* TV en vivo: re-firma Content-Auth en cada petición con el reloj del CDN
+     calibrado por header Date (clockSkewMs). La firma estática de resolveLive
+     vence a los ~30-70 s (el CDN responde 403/409/451 o 5xx como 530/503), y
+     firmar siempre evita quedar atrapado en una firma caducada o en un
+     fallback pegajoso a la firma original. */
+  if (e.sign && "function" == typeof e.sign.headers) {
+    var signHost = String(o.hostname || "").toLowerCase(),
+      skew = Object.prototype.hasOwnProperty.call(clockByHost, signHost)
+        ? clockByHost[signHost]
+        : clockSkewMs,
+      sg = e.sign.headers(e.url, Date.now() + skew);
     if (sg)
       for (c in sg)
         Object.prototype.hasOwnProperty.call(sg, c) && (p[c] = sg[c]);
@@ -772,7 +855,7 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
   }
   return n.join("\n");
 }
-function forward(e, t, r, n, resignTried) {
+function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
   if (activeToken !== n) {
     var curTok = activeToken && tokens[activeToken],
       newTok = tokens[n];
@@ -790,7 +873,8 @@ function forward(e, t, r, n, resignTried) {
     e.headers["if-range"] && (o["If-Range"] = e.headers["if-range"]),
     resolveHostIp(r, function (s) {
       if (!t.finished) {
-        var a = mediaRequest(r, "HEAD" === e.method ? "HEAD" : "GET", o, s),
+        var reqHost = String(urlmod.parse(r.url || "").hostname || "").toLowerCase(),
+          a = mediaRequest(r, "HEAD" === e.method ? "HEAD" : "GET", o, s),
           i = a.secure,
           l = a.options;
         if (t.socket)
@@ -810,7 +894,7 @@ function forward(e, t, r, n, resignTried) {
             try {
               o.socket.setNoDelay(!0);
             } catch (e) {}
-          noteClock(o.headers);
+          noteClock(o.headers, reqHost);
           (stats.reqs++,
             (stats.lastStatus = o.statusCode || 0),
             (stats.lastAt = Date.now()),
@@ -822,62 +906,89 @@ function forward(e, t, r, n, resignTried) {
               c.socket.setTimeout(0);
             } catch (e) {}
           /* Si el CDN falla (403/409/451 o 5xx como 502/503/530):
-             1) En 403/409/451 con firma: recalibra reloj y activa _resignAuth
-                para re-firmar una vez (y en 409 lo recuerda en hlsState).
-             2) Si tras re-firmar sigue en 403/409/451 en el CDN primario,
-                vuelve una vez a la firma original de resolveLive.
-             3) Si el manifiesto sigue rechazado (403/409/451/5xx), rota a
-                backupUrls activando _resignAuth para firmar con el authBase
-                del CDN de respaldo.
-             4) Si un segmento /hls/ recibe 403/409/451 o 5xx (502/503/530),
-                rota r.hlsState.url al siguiente CDN de respaldo (con su propio
-                authBase) y reintenta el segmento contra ese host. */
+             1) En 403/409/451 con firma: recalibra el reloj con el header Date y
+                reintenta una vez la misma URL re-firmada. En 5xx (502/503) no se
+                pierde tiempo re-firmando sobre el mismo host caído.
+             2) Si 403/409/451 sigue fallando tras re-firmar, renueva el token
+                de sesión en vivo una vez (refreshLiveToken).
+             3) CacheFly: reintenta la misma URL una vez con SNI camuflado
+                (cachefly.net) e IP rotada, sin cambiar de host.
+             4) Si el manifiesto sigue rechazado (403/409/451/5xx), rota a
+                backupUrls y fija el host de respaldo en tokens[n] para no
+                volver a golpear el CDN caído en cada refresco cada 5 s. */
           var isAuthErr =
               403 === o.statusCode ||
               409 === o.statusCode ||
               451 === o.statusCode,
             isServerErr = o.statusCode >= 500;
           if (isAuthErr || isServerErr) {
-            if (r.sign && "function" == typeof r.sign.headers && isAuthErr) {
-              if (!resignTried) {
-                noteClock(o.headers);
-                r._resignAuth = !0;
-                (403 === o.statusCode || 409 === o.statusCode) &&
-                  r.hlsState &&
-                  (r.hlsState._resignAuth = !0);
-                o.resume();
-                p();
-                return forward(e, t, r, n, !0);
-              }
-              if (
-                !r._useOriginalAuth &&
-                !r._rotatedBackup &&
-                r.headers &&
-                r.headers["Content-Auth"]
-              ) {
-                console.log(
-                  "[proxy] CDN respondió " +
-                    o.statusCode +
-                    " tras re-firmar; usando firma original"
+            if (
+              isAuthErr &&
+              r.sign &&
+              "function" == typeof r.sign.headers &&
+              !resignTried
+            ) {
+              noteClock(o.headers, reqHost);
+              o.resume();
+              p();
+              return forward(e, t, r, n, !0, backupTries, refreshTried);
+            }
+            if (
+              isAuthErr &&
+              r.isLive &&
+              r.sign &&
+              "function" == typeof r.sign.refresh &&
+              !refreshTried
+            ) {
+              console.log(
+                "[proxy] CDN respondió " +
+                  o.statusCode +
+                  " tras re-firmar; renovando token de sesión en vivo..."
+              );
+              o.resume();
+              p();
+              return refreshLiveToken(r, n, function (re, fresh) {
+                var entry = tokens[n];
+                if (r !== entry && entry) {
+                  r.headers = entry.headers;
+                  r.sign = entry.sign;
+                }
+                return forward(
+                  e,
+                  t,
+                  r,
+                  n,
+                  !re && fresh ? !1 : !0,
+                  backupTries,
+                  !0
                 );
-                r._resignAuth = !1;
-                r.hlsState && (r.hlsState._resignAuth = !1);
-                r._useOriginalAuth = !0;
-                o.resume();
-                p();
-                return forward(e, t, r, n, !0);
-              }
+              });
+            }
+            if (
+              !r._maskSni &&
+              isCacheFlyHost(urlmod.parse(r.url || "").hostname, s)
+            ) {
+              console.log(
+                "[proxy] CDN CacheFly respondió " +
+                  o.statusCode +
+                  ", reintentando con SNI camuflado..."
+              );
+              o.resume();
+              p();
+              r._maskSni = !0;
+              r.resolvedIp = "";
+              return forward(e, t, r, n, resignTried, backupTries, refreshTried);
             }
             if (
               !t.headersSent &&
+              !r.hlsState &&
               r.url &&
               /\.m3u8/i.test(r.url) &&
               r.backupUrls &&
               r.backupUrls.length &&
-              (r._backupTries || 0) < r.backupUrls.length
+              (backupTries || 0) < r.backupUrls.length
             ) {
               if (r.backupIndex >= r.backupUrls.length) r.backupIndex = 0;
-              r._backupTries = (r._backupTries || 0) + 1;
               var bItem = r.backupUrls[r.backupIndex++],
                 bUrl =
                   bItem && "string" == typeof bItem ? bItem : bItem && bItem.url;
@@ -888,91 +999,40 @@ function forward(e, t, r, n, resignTried) {
                     "; rotando manifiesto a CDN alternativa: " +
                     bUrl
                 );
-                r.url = bUrl;
-                bItem && bItem.headers && (r.headers = bItem.headers);
-                r.resolvedIp = "";
-                r._retriedProtocol = !1;
-                r._maskSni = !1;
-                r._dnsRetry = !1;
-                r._useOriginalAuth = !1;
-                r._resignAuth = !0;
-                r._rotatedBackup = !0;
-                r.hlsState && (r.hlsState._cdnSwitched = !0);
+                /* Fijar el respaldo en tokens[n] evita volver a golpear el CDN
+                   caído en cada refresco de manifiesto cada 5 s (que vaciaba el
+                   buffer y causaba lag). */
+                if (tokens[n] && tokens[n].isLive) {
+                  tokens[n].url = bUrl;
+                  bItem && bItem.headers && (tokens[n].headers = bItem.headers);
+                  tokens[n].resolvedIp = "";
+                  tokens[n]._cdnSwitched = !0;
+                }
+                var subR = {};
+                for (var rk in r)
+                  Object.prototype.hasOwnProperty.call(r, rk) &&
+                    (subR[rk] = r[rk]);
+                subR.url = bUrl;
+                bItem && bItem.headers && (subR.headers = bItem.headers);
+                subR.resolvedIp = "";
+                subR._retriedProtocol = !1;
+                subR._maskSni = !1;
+                subR._dnsRetry = !1;
+                subR.hlsState && (subR.hlsState._cdnSwitched = !0);
                 o.resume();
                 p();
-                return forward(e, t, r, n, !1);
-              }
-            }
-            if (
-              !t.headersSent &&
-              r.hlsState &&
-              r.hlsState.backupUrls &&
-              r.hlsState.backupUrls.length &&
-              (r._backupTries || 0) < r.hlsState.backupUrls.length
-            ) {
-              if (r.hlsState.backupIndex >= r.hlsState.backupUrls.length)
-                r.hlsState.backupIndex = 0;
-              r._backupTries = (r._backupTries || 0) + 1;
-              var sbItem = r.hlsState.backupUrls[r.hlsState.backupIndex++],
-                sbUrl =
-                  sbItem && "string" == typeof sbItem
-                    ? sbItem
-                    : sbItem && sbItem.url;
-              if (sbUrl) {
-                var sbParsed = urlmod.parse(sbUrl),
-                  curParsed = urlmod.parse(r.url || "");
-                r.hlsState.url = sbUrl;
-                r.hlsState.resolvedIp = "";
-                r.hlsState._retriedProtocol = !1;
-                r.hlsState._maskSni = !1;
-                r.hlsState._dnsRetry = !1;
-                r.hlsState._useOriginalAuth = !1;
-                r.hlsState._resignAuth = !0;
-                r.hlsState._rotatedBackup = !0;
-                r.hlsState._cdnSwitched = !0;
-                if (sbParsed && sbParsed.host && curParsed && curParsed.host) {
-                  r.url =
-                    (sbParsed.protocol || curParsed.protocol || "http:") +
-                    "//" +
-                    sbParsed.host +
-                    (curParsed.path || "/");
-                  r.resolvedIp = "";
-                  r._retriedProtocol = !1;
-                  r._maskSni = !1;
-                  r._dnsRetry = !1;
-                  r._useOriginalAuth = !1;
-                  r._resignAuth = !0;
-                  r._rotatedBackup = !0;
-                  console.log(
-                    "[proxy] segmento HTTP " +
-                      o.statusCode +
-                      "; rotando a CDN alternativa: " +
-                      sbParsed.host
-                  );
-                  o.resume();
-                  p();
-                  return forward(e, t, r, n, !1);
-                }
+                return forward(
+                  e,
+                  t,
+                  subR,
+                  n,
+                  !1,
+                  (backupTries || 0) + 1,
+                  refreshTried
+                );
               }
             }
           }
-          if (
-            !r._maskSni &&
-            isCacheFlyHost(urlmod.parse(r.url || "").hostname, s) &&
-            (403 === o.statusCode || 451 === o.statusCode)
-          )
-            return (
-              o.resume(),
-              console.log(
-                "[proxy] CDN CacheFly respondió " +
-                  o.statusCode +
-                  ", reintentando con SNI camuflado..."
-              ),
-              (r._maskSni = !0),
-              (r.resolvedIp = ""),
-              p(),
-              forward(e, t, r, n)
-            );
           var a = (o.headers["content-type"] || "").toLowerCase(),
             i = "video/mp2t";
           -1 !== a.indexOf("mp4")
@@ -1087,7 +1147,7 @@ function forward(e, t, r, n, resignTried) {
                 (r._maskSni = !0),
                 (r.resolvedIp = ""),
                 p(),
-                forward(e, t, r, n)
+                forward(e, t, r, n, resignTried, backupTries, refreshTried)
               );
             if (
               !t.headersSent &&
@@ -1107,7 +1167,7 @@ function forward(e, t, r, n, resignTried) {
                     (r.url = r.url.replace(/^https:\/\//i, "http://")),
                     (r.resolvedIp = ""),
                     p(),
-                    forward(e, t, r, n))
+                    forward(e, t, r, n, resignTried, backupTries, refreshTried))
                   : (console.log(
                       "[proxy] upstream HTTP falló (" +
                         (o && (o.code || o.message)) +
@@ -1116,7 +1176,7 @@ function forward(e, t, r, n, resignTried) {
                     (r.url = r.url.replace(/^http:\/\//i, "https://")),
                     (r.resolvedIp = ""),
                     p(),
-                    forward(e, t, r, n))
+                    forward(e, t, r, n, resignTried, backupTries, refreshTried))
               );
             /* El DNS del operador puede devolver una IP envenenada que no
                conecta (bloqueo de anoche). Se descarta la caché y se vuelve a
@@ -1142,16 +1202,22 @@ function forward(e, t, r, n, resignTried) {
                       "), renovando DNS por DoH..."
                   ),
                   p(),
-                  forward(e, t, r, n)
+                  forward(e, t, r, n, resignTried, backupTries, refreshTried)
                 );
               }
             }
+            /* Solo los manifiestos rotan a los hosts de respaldo del portal.
+               Los segmentos /hls/ nunca: esos hosts no sirven la ruta del
+               segmento y el fallo transitorio quedaría pegado en hlsState.url. */
             if (
               !t.headersSent &&
               r &&
+              !r.hlsState &&
               r.backupUrls &&
-              r.backupIndex < r.backupUrls.length
+              r.backupUrls.length &&
+              (backupTries || 0) < r.backupUrls.length
             ) {
+              if (r.backupIndex >= r.backupUrls.length) r.backupIndex = 0;
               var i = r.backupUrls[r.backupIndex++],
                 l = i && "string" == typeof i ? i : i && i.url;
               if (l)
@@ -1162,14 +1228,20 @@ function forward(e, t, r, n, resignTried) {
                       "), reintentando con CDN alternativa: " +
                       l
                   ),
-                  (r.url = l),
-                  i && i.headers && (r.headers = i.headers),
-                  (r.resolvedIp = ""),
-                  (r._retriedProtocol = !1),
-                  (r._maskSni = !1),
-                  (r._dnsRetry = !1),
-                  p(),
-                  forward(e, t, r, n)
+                  (function () {
+                    var subErr = {};
+                    for (var ek in r)
+                      Object.prototype.hasOwnProperty.call(r, ek) &&
+                        (subErr[ek] = r[ek]);
+                    subErr.url = l;
+                    i && i.headers && (subErr.headers = i.headers);
+                    subErr.resolvedIp = "";
+                    subErr._retriedProtocol = !1;
+                    subErr._maskSni = !1;
+                    subErr._dnsRetry = !1;
+                    p();
+                    return forward(e, t, subErr, n, !1, (backupTries || 0) + 1, refreshTried);
+                  })()
                 );
             }
             if (t.headersSent)
@@ -1347,8 +1419,6 @@ function handler(e, t) {
         headers: s.headers,
         duration: 0,
         resolvedIp: pinnedIp,
-        backupUrls: s.backupUrls,
-        backupIndex: s.backupIndex,
         isLive: s.isLive,
         is247: s.is247,
         hlsState: s,
