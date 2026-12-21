@@ -3,10 +3,14 @@ name: Notificar Release en Telegram
 on:
   release:
     types: [published]
+  workflow_run:
+    workflows: ["Compilar y Publicar IPK"]
+    types: [completed]
   workflow_dispatch:
 
 jobs:
   notify:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Enviar aviso de nueva version a Telegram
