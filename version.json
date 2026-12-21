@@ -1,9 +1,9 @@
 {
-  "version": "3.1.148",
+  "version": "3.1.149",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.148/com.webosflux.xuptertv.fidelity_3.1.148_all.ipk",
-  "sha256": "b2b24f82f44bc9a15925a71a27a989f6a5ee80957c6602dd9b96fe4477637633",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.149/com.webosflux.xuptertv.fidelity_3.1.149_all.ipk",
+  "sha256": "3c1f6e5c6edcaa94849f0f4dcb50bad6c8aba66fe48ff57e1aa56163f00da9b0",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -15,10 +15,11 @@
     "3.1.133": "b53d43b7594b1a3f4d2d5ead1128cb9a12a8f75aa6d03aaf4b1c10aa9f11b563",
     "3.1.134": "c47aaf5c76e3330c99bf384dc66a35c111fa4b139c944f7727ea2fdc99fd0087",
     "3.1.135": "e9905a26e71d3bce3ace86d8228b149ab29a2a0fb9b8bf314b2b73b52a638d9f",
-    "3.1.136": "885b4b22da0ede86dbe85325305dedfff005e7057fbe62801fcf73b0f3b826d9"
+    "3.1.136": "885b4b22da0ede86dbe85325305dedfff005e7057fbe62801fcf73b0f3b826d9",
+    "3.1.149": "7e9c670b1f18a056b85dc00fbc2e3cfbdc06b616ff55fcece0b631468d1d7848"
   },
-  "changelog": "v3.1.148: (1) Separa el contador de reintentos HTTP 409 (re409) en proxy.js y lo muestra en PROXY CDN del reporte de soporte. (2) Etiqueta cada entrada SEG como m3u8 o ts y muestra bytes (B) en respuestas menores a 1 KB en vez de 0KB. (3) Evita el falso err=4 en logLive('zap') cuando el elemento de video no tiene atributo src tras limpiar el canal previo. Mantiene v3.1.147 y anteriores.",
+  "changelog": "v3.1.149: (1) El diagnóstico comprueba las URLs de TV en vivo con GET y Range mínimo y ya no marca HTTP 4xx como OK. (2) El proxy conserva las respuestas de error de manifiestos HLS sin reescribirlas como playlists inválidas.",
   "releaseDate": "2026-12-21",
-  "releasedAt": "2026-12-21T20:40:30Z"
+  "releasedAt": "2026-12-21T00:00:00Z"
 }
 

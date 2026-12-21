@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.148";
+  var APP_VERSION = "3.1.149";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -10300,7 +10300,12 @@
           : "OK"
         : e.timeout
           ? "sin respuesta"
-          : "error" + (e.error ? ": " + Ka(e.error) : "")
+        : "error" +
+          (e.status
+            ? " (HTTP " + e.status + ")"
+            : e.error
+              ? ": " + Ka(e.error)
+              : "")
       : "sin datos";
   }
   function Za(t, i, n) {
