@@ -831,6 +831,9 @@ function resetIdentity(cb) {
   liveResolveCache = {};
   carriedLiveSeed = null;
   liveRotations = {};
+  treeCache = {};
+  liveCategoriesCache = null;
+  liveChannelCache = {};
   ensureSession(function (err, sess) {
     if (err) return cb(err);
     cb(null, {
@@ -1522,7 +1525,7 @@ function home(e, r, t) {
       });
     }
   };
-  var homeTimer = setTimeout(homeHedge, 15000);
+  var homeTimer = setTimeout(homeHedge, 28000);
   ensureSession(function (s) {
     if (s) return tryFallback(s);
     call(
