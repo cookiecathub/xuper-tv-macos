@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.145";
+  var APP_VERSION = "3.1.146";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -12586,7 +12586,7 @@
         Qr(t, function (t) {
           xSmoothSeekRestart = 0;
           if (t) {
-            if (-1 !== t.indexOf(":8787/s/")) {
+            if (kr(t)) {
               var a = xRelayUrl(t, e, Xi ? "a=" + Xi : "");
               Gr(a);
             } else if ((Gr(t), e > 0))
