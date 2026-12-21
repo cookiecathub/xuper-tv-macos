@@ -374,21 +374,26 @@ function layerProbe(e, r, t) {
           f = { "User-Agent": "Ranger/4.9.4-17294ac0", Host: h.host || p };
         for (var m in r || {})
           Object.prototype.hasOwnProperty.call(r, m) && (f[m] = r[m]);
+        f.Range || (f.Range = "bytes=0-0");
         var v = {
             hostname: o,
             servername: p,
             rejectUnauthorized: !1,
             port: u,
             path: h.path || "/",
-            method: "HEAD",
+            /* Algunos CDN responden 404 a HEAD aunque GET sí entregue el
+               manifiesto. Usa un GET mínimo para probar la URL real. */
+            method: "GET",
             headers: f,
           },
           k = (l ? c : a).request(v, function (e) {
             (e.resume(),
               e.on("end", function () {
                 s({
-                  ok: e.statusCode >= 200 && e.statusCode < 500,
+                  ok: e.statusCode >= 200 && e.statusCode < 400,
                   status: e.statusCode,
+                  error:
+                    e.statusCode >= 400 ? "HTTP " + e.statusCode : "",
                   ms: now() - n,
                 });
               }));

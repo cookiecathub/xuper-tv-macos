@@ -1041,6 +1041,28 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               }
             }
           }
+          /* Un error del CDN no es un manifiesto HLS. No lo reescribas como
+             playlist: varios errores 404 en texto/HTML acababan convertidos
+             en URIs locales y el diagnóstico los contaba como HLS tgt=0. */
+          if (
+            o.statusCode >= 400 &&
+            r.url &&
+            /\.m3u8(?:[?#]|$)/i.test(r.url)
+          ) {
+            var manifestErrorHeaders = {
+              "Content-Type": o.headers["content-type"] || "text/plain",
+              "Access-Control-Allow-Origin": "*",
+              "Cache-Control": "no-store",
+            };
+            if ("HEAD" === e.method) {
+              t.writeHead(o.statusCode, manifestErrorHeaders);
+              t.end();
+              return void o.resume();
+            }
+            o.on("error", p);
+            t.writeHead(o.statusCode, manifestErrorHeaders);
+            return void o.pipe(t);
+          }
           var a = (o.headers["content-type"] || "").toLowerCase(),
             i = "video/mp2t";
           -1 !== a.indexOf("mp4")
