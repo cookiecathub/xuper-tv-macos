@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.167";
+  var APP_VERSION = "3.1.169";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -1520,6 +1520,16 @@
       if (!localStorage.getItem("xuper_aspect_contain_v1")) {
         X.playback.screen = 1;
         localStorage.setItem("xuper_aspect_contain_v1", "1");
+        K(G, X.playback);
+      }
+    } catch (e) { }
+    /* El menu del reproductor guardaba el formato para todo. Desde que
+       "Completa" recorta la imagen, quien la tenia guardada veria todo con
+       zoom: se vuelve una sola vez a Original. */
+    try {
+      if (!localStorage.getItem("xuper_aspect_original_v2")) {
+        X.playback.screen = 1;
+        localStorage.setItem("xuper_aspect_original_v2", "1");
         K(G, X.playback);
       }
     } catch (e) { }
@@ -8873,9 +8883,9 @@
             t,
             356,
             "Formato de pantalla",
-            ["Pantalla completa", "Normal", "16:9", "4:3"],
+            ["Pantalla completa", "Normal", "16:9", "4:3"].slice(0, xAspectModes().length),
             "screen",
-            X.playback.screen
+            X.playback.screen < xAspectModes().length ? X.playback.screen : 1
           ),
           Ba(
             t,
@@ -10894,6 +10904,18 @@
     enBg = "outline",
     tn = "contain",
     an = 0;
+  /* Hasta webOS 5 la TV ignora el estirado del video: 16:9 y 4:3 no hacen nada
+     y no se ofrecen. El orden coincide con el valor guardado en playback.screen. */
+  function xAspectModes() {
+    var version = xWebosVersion(),
+      modes = ["cover", "contain", "16-9", "4-3"];
+    return version > 0 && version < 6 ? modes.slice(0, 2) : modes;
+  }
+  /* Formato con el que empieza cada reproduccion: el de Ajustes, y Original si
+     no se eligio otro. El del menu vale solo para lo que se esta viendo. */
+  function xAspectDefault() {
+    return xAspectModes()[Number(X.playback.screen) || 0] || "contain";
+  }
   function nn() {
     var styleVal = X.playback.style;
     if ("number" === typeof styleVal)
@@ -10912,10 +10934,7 @@
       /* Estado recordado: si el espectador activó los subtítulos, se mantienen
          hasta que los desactive. Por defecto vienen apagados. */
       Ki || (Ji = !!X.playback.subtitle),
-      Zn(
-        ["cover", "contain", "16-9", "4-3"][Number(X.playback.screen) || 0] ||
-        "contain"
-      ),
+      Zn(xAspectDefault()),
       gn());
   }
   function rn() {
@@ -11486,8 +11505,8 @@
           er();
         },
         "psv-btn-screen": function () {
-          var order = ["cover", "contain", "16-9", "4-3"];
-          Zn(order[(order.indexOf(tn) + 1) % order.length], !0);
+          var order = xAspectModes();
+          Zn(order[(order.indexOf(tn) + 1) % order.length]);
           Dn();
         },
         "psv-btn-mode": function () {
@@ -12525,7 +12544,7 @@
       xe.style.top = "";
     }
   }
-  function Zn(e, persist) {
+  function Zn(e) {
     tn = e || "contain";
     if (xe) {
       xe.classList.remove(
@@ -12535,13 +12554,6 @@
         "aspect-4-3"
       );
       xe.classList.add("aspect-" + tn);
-    }
-    if (persist) {
-      var idx = ["cover", "contain", "16-9", "4-3"].indexOf(tn);
-      if (idx >= 0) {
-        X.playback.screen = idx;
-        Y();
-      }
     }
     applyAspectBox();
     xMenuRefresh();
@@ -15874,6 +15886,7 @@
         X.playerItem === e &&
         i;
     ((X.playerMode = "vod"),
+      n || Zn(xAspectDefault()),
       (vodUserPaused = !1),
       e && X.playerItem !== e && _n(),
       e && (X.playerItem = e),
@@ -15911,6 +15924,7 @@
       ? (Ce || lr(),
         "live" === e && jt(),
         (X.playerMode = e),
+        Zn(xAspectDefault()),
         t && X.playerItem !== t && _n(),
         (X.playerItem = t || null),
         (X.playerEpisode = a || null),

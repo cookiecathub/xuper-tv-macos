@@ -30,7 +30,7 @@ function pressPlay(video) {
   const context = {
     X: { screen: "detail", playerItem: movie, playerEpisode: null },
     Ce: { classList }, Se: null, xe: video, movie, vodUserPaused: true,
-    t: () => ({ classList }), ro() {}, _n() {}, xn() {}, ao() {}, rt() {}, vi() {},
+    t: () => ({ classList }), ro() {}, _n() {}, Zn() {}, xAspectDefault() {}, xn() {}, ao() {}, rt() {}, vi() {},
     Dr() {}, jr() {}, $r() {}, si() {}, showLoadingBackdrop() {},
     Jr: () => calls.push("load"), Mr: () => calls.push("resume"),
   };

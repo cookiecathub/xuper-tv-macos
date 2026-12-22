@@ -22,6 +22,7 @@ function menu(extra) {
     hi: { querySelectorAll: () => IDS.map(node) }, at: (e) => e.style.display !== "none", rt: (e) => log.push("focus " + e.id),
     On: (skip) => log.push("close " + skip), Fr: () => log.push("search"), Dn: () => log.push("timer"), bn: () => c.X.playerItem,
     Tn: (item, smooth) => { c.X.streamMode = smooth ? "smooth" : "normal"; log.push("mode " + smooth); }, sr: () => log.push("restart"),
+    xAspectModes: () => ["cover", "contain", "16-9", "4-3"],
     Zn: (mode, keep) => { c.tn = mode; log.push("screen " + mode + " " + keep); }, Bn: () => log.push("episodes"), er: () => log.push("audio"),
     Xn: (e) => log.push("play " + e.id), xNextEpisode: () => ({ id: "b" }), xUpdateVodModeBadge() {},
   }, extra);
@@ -49,11 +50,11 @@ test("Modo Fluido switches on and off and restarts playback", () => {
   assert.equal(label(), "Modo Fluido: No");
   assert.equal(menu({ X: { playerItem: {}, streamMode: "relay" } }).node("psv-mode-label").textContent, "Modo Fluido: Sí");
 });
-test("Pantalla goes through the four formats and saves them", () => {
+test("Pantalla goes through the four formats without saving them", () => {
   const c = menu(), seen = [c.node("psv-screen-label").textContent];
   for (let i = 0; i < 4; i++) { c.node("psv-btn-screen")._activate(); c.xMenuRefresh(); seen.push(c.node("psv-screen-label").textContent); }
   assert.deepEqual(seen, ["Pantalla: Original", "Pantalla: 16:9", "Pantalla: 4:3", "Pantalla: Completa", "Pantalla: Original"]);
-  assert.ok(c.log.filter((l) => l.startsWith("screen")).every((l) => l.endsWith("true")));
+  assert.ok(c.log.filter((l) => l.startsWith("screen")).every((l) => l.endsWith("undefined")));
 });
 test("arrows stay in the row, skip hidden buttons, and up goes to search", () => {
   const c = menu({ xNextEpisode: () => null });
