@@ -637,6 +637,18 @@ function rebaseHlsChild(e, staleOrigins, freshUrl) {
   if (!allowed) return e;
   return freshOrigin + (a.pathname || "/") + (a.search || "");
 }
+/* Pasa a un segmento en curso la sesion ya renovada de su token. Si cambia de
+   origen se descarta la IP fijada: era la del host anterior. */
+function adoptLiveSession(r, entry) {
+  if (!entry || r === entry) return;
+  r.headers = entry.headers;
+  r.sign = entry.sign;
+  var next = rebaseHlsChild(r.url, entry._hlsStaleOrigins, entry.url);
+  if (next !== r.url) {
+    r.url = next;
+    r.resolvedIp = "";
+  }
+}
 function noteHls(lines, is247, outText) {
   var segs = 0,
     type = "LIVE",
@@ -914,6 +926,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
     resolveHostIp(r, function (s) {
       if (!t.finished) {
         var reqHost = String(urlmod.parse(r.url || "").hostname || "").toLowerCase(),
+          usedSign = r.sign,
           a = mediaRequest(r, "HEAD" === e.method ? "HEAD" : "GET", o, s),
           i = a.secure,
           l = a.options;
@@ -967,6 +980,24 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               r.url &&
               /\.m3u8/i.test(r.url);
           if (isAuthErr || isServerErr || isDeadManifest) {
+            /* Otra peticion ya renovo la sesion mientras esta viajaba con la
+               firma anterior: se usa esa renovacion. Pedir otra al portal
+               abriria una sesion mas y podria invalidar la recien creada. */
+            var liveEntry = tokens[n];
+            if (
+              isAuthErr &&
+              r.isLive &&
+              usedSign &&
+              liveEntry &&
+              liveEntry.sign &&
+              liveEntry.sign !== usedSign
+            ) {
+              409 === o.statusCode && stats.re409++;
+              o.resume();
+              p();
+              adoptLiveSession(r, liveEntry);
+              return forward(e, t, r, n, !1, backupTries, refreshTried);
+            }
             if (
               isAuthErr &&
               r.sign &&
@@ -996,16 +1027,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               p();
               return refreshLiveToken(r, n, function (re, fresh) {
                 var entry = tokens[n];
-                if (r !== entry && entry) {
-                  r.headers = entry.headers;
-                  r.sign = entry.sign;
-                  if (fresh && fresh.url)
-                    r.url = rebaseHlsChild(
-                      r.url,
-                      entry._hlsStaleOrigins,
-                      fresh.url
-                    );
-                }
+                adoptLiveSession(r, entry);
                 return forward(
                   e,
                   t,
