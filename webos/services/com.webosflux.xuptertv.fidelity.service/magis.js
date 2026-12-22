@@ -212,12 +212,25 @@ var session = {
   seed: null,
   usesSeed: !1,
   isShared: !1,
+  /* Sesion propia configurada por el usuario: nunca se reemplaza sola por
+     semillas, cuenta compartida ni una activacion nueva. */
+  manual: !1,
   at: 0,
   /* Último motivo por el que falló la activación real del dispositivo.
      Se muestra en Diagnóstico para saber si el portal rechazó v8/active. */
   lastError: "",
 };
+function sessionKind() {
+  if (!session.userToken) return "ninguna";
+  if (session.manual) return "propia";
+  if (session.usesSeed) return "semilla";
+  return session.isShared ? "compartida" : "dispositivo";
+}
 function resetSessionAfterLiveFailure() {
+  if (session.manual) {
+    liveResolveCache = {};
+    return;
+  }
   ((session.ready = !1),
     (session.userId = ""),
     (session.userToken = ""),
@@ -576,6 +589,12 @@ function call(e, r, t, n) {
       for (a in r) Object.prototype.hasOwnProperty.call(r, a) && (o[a] = r[a]);
       post(e, o, function (a, o) {
         s();
+        /* Con sesion propia el error se informa tal cual: los rescates de
+           abajo cambiarian de identidad sin que el usuario lo sepa. */
+        if (a && session.manual && !1 !== t.baseFields) {
+          session.lastError = a.message || session.lastError;
+          return n(a);
+        }
         var i = a && a.portalCode,
           l = i && SESSION_DEAD[i],
           isVerRefused = "portal200001" === i || /200001|版本已停止使用/i.test((a && a.message) || ""),
@@ -722,6 +741,7 @@ function saveStoredSession() {
     userToken: session.userToken,
     snToken: session.snToken,
     isShared: !!session.isShared,
+    manual: !!session.manual,
     at: session.at || Date.now(),
   });
 }
@@ -729,7 +749,7 @@ function loadStoredSession() {
   try {
     var f = JSON.parse(fs.readFileSync(SESSION_FILE, "utf8"));
     if (!f || !f.userId || !f.userToken || !f.at) return !1;
-    if (Date.now() - Number(f.at) > SESSION_FILE_MS) return !1;
+    if (!f.manual && Date.now() - Number(f.at) > SESSION_FILE_MS) return !1;
     if (SESSION_DEAD[f.userId]) return !1;
     ((session.sn = String(f.sn || "")),
       (session.userId = String(f.userId)),
@@ -738,6 +758,7 @@ function loadStoredSession() {
       (session.seed = null),
       (session.usesSeed = !1),
       (session.isShared = !!f.isShared),
+      (session.manual = !!f.manual),
       (session.at = Number(f.at) || Date.now()),
       (session.ready = !0));
     return !0;
@@ -759,9 +780,13 @@ function setManualSession(e) {
   session.seed = null;
   session.usesSeed = !1;
   session.isShared = !1;
+  session.manual = !0;
+  session.jwtToken = "";
   session.at = Date.now();
   session.ready = !0;
   session.lastError = "";
+  carriedLiveSeed = null;
+  liveResolveCache = {};
   saveStoredSession();
   console.log("[magis] sesión manual configurada: userId=" + session.userId);
   return !0;
@@ -799,6 +824,7 @@ function loginSharedAccount(cb) {
     session.seed = null;
     session.usesSeed = !1;
     session.isShared = !0;
+    session.manual = !1;
     session.at = Date.now();
     session.lastError = "";
     saveStoredSession();
@@ -825,6 +851,7 @@ function resetIdentity(cb) {
   session.seed = null;
   session.usesSeed = !1;
   session.isShared = !1;
+  session.manual = !1;
   session.at = 0;
   session.lastError = "";
   sessionActTries = 0;
@@ -1221,7 +1248,7 @@ function ensureSession(e) {
   e = e || function () {};
   var r = Date.now();
   if (session.ready && session.userId && session.userToken) {
-    if (!session.at || r - session.at < SESSION_MAX_AGE_MS)
+    if (session.manual || !session.at || r - session.at < SESSION_MAX_AGE_MS)
       return e(null, session);
     (console.log(
       "[magis] sesión superó 6 horas en memoria. Renovando sesión preventiva..."
@@ -1242,6 +1269,7 @@ function ensureSession(e) {
       (n.gatewayMac = randomHex(6).replace(/(..)(?=.)/g, "$1:")),
       (n.wifiMac = randomHex(6).replace(/(..)(?=.)/g, "$1:")),
       call("v3/snToken", n, { baseFields: !1, urgent: !0 }, function (e, r) {
+        if (session.manual) return s(null, session);
         if (e) return retryActivation(e, "v3/snToken");
         var t = trim(r && r.snToken);
         if (!t) return a(new Error("el portal no devolvió snToken"));
@@ -1269,6 +1297,7 @@ function ensureSession(e) {
             },
             { baseFields: !1, urgent: !0 },
             function (e, r) {
+              if (session.manual) return s(null, session);
               if (e) return retryActivation(e, "v8/active");
               sessionActTries = 0;
               session.userId = trim(r && r.userId);
@@ -1319,6 +1348,7 @@ function ensureSession(e) {
       dnsx.clearCache();
     } catch (ce) {}
     setTimeout(function () {
+      if (session.manual) return s(null, session);
       ((sessionStarting = !1), ensureSession(function () {}));
     }, 400);
   }
@@ -1332,6 +1362,7 @@ function ensureSession(e) {
       } catch (e) {}
   }
   function a(e) {
+    if (session.manual) return s(null, session);
     var r = {};
     if (e) session.lastError = (e && e.message) || session.lastError;
     if (session.usesSeed && session.seed) r[seedIdentity(session.seed)] = !0;
@@ -2463,6 +2494,18 @@ function liveSignHeaders(ctx, requestUrl, nowMs) {
   if (ctx.license) headers["Content-License"] = ctx.license;
   return headers;
 }
+/* Huellas para comparar en memoria si una renovacion cambio de sesion o de
+   credencial. proxy.js solo publica el resultado de la comparacion. */
+function liveSignInfo(token) {
+  var hash = function (v) {
+    return crypto.createHash("md5").update(String(v || "")).digest("hex");
+  };
+  return {
+    kind: sessionKind(),
+    sid: hash(session.userId + "|" + session.userToken),
+    cred: token ? hash(token) : "",
+  };
+}
 function bareHost(e) {
   var r = "string" == typeof e ? e : "";
   (0 === r.indexOf("https://") && (r = r.slice(8)),
@@ -2702,7 +2745,7 @@ function resolveLive(e, r, force) {
     return setTimeout(function () {
       r(null, t.stream);
     }, 0);
-  if (carriedLiveSeed && carriedLiveSeed.seed) {
+  if (!session.manual && carriedLiveSeed && carriedLiveSeed.seed) {
     var age = Date.now() - (carriedLiveSeed.at || 0);
     if (
       age < 36e5 &&
@@ -2749,6 +2792,7 @@ function resolveLive(e, r, force) {
               );
               firstErr.portalCode = "portal200001";
             }
+            if (session.manual) return cb(firstErr);
             if (rot.attempt < 3) {
               rot.attempt++;
               var nextSeed = pickSeed(rot.tried);
@@ -2859,7 +2903,11 @@ function resolveLive(e, r, force) {
               /* Firma fresca por petición: el CDN de vivo rechaza con 409
                  cuando start_moment envejece. El proxy re-firma con la hora
                  calibrada contra el header Date del CDN (no el reloj de la TV). */
-              sign: { license: a, cdns: signCdns },
+              sign: {
+                license: a,
+                cdns: signCdns,
+                info: liveSignInfo(u),
+              },
               name: text(
                 (n && n.name) ||
                   (liveChannelCache[e] &&
@@ -2893,6 +2941,7 @@ module.exports = {
   post: post,
   ensureSession: ensureSession,
   setManualSession: setManualSession,
+  sessionKind: sessionKind,
   resetSessionAfterLiveFailure: resetSessionAfterLiveFailure,
   loginSharedAccount: loginSharedAccount,
   resetIdentity: resetIdentity,

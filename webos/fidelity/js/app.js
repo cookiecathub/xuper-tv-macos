@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.155";
+  var APP_VERSION = "3.1.157";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -9349,6 +9349,7 @@
                       (ps.re409 ? " (reintentos 409: " + ps.re409 + ")" : "") +
                       (ps.lastError ? " | ultimo: " + Ka(ps.lastError) : "")
                     );
+                  t.push.apply(t, liveAuthReportLines(ps, Date.now()));
                   var hlsR = e.proxyStats && e.proxyStats.hls;
                   if (hlsR && hlsR.length) {
                     var hlsRTxt = [];
@@ -10302,6 +10303,51 @@
         ),
         ($a.textContent = P.join(" · ")));
     }
+  }
+  /* Lineas del reporte que explican un 403/409/451 persistente en vivo. */
+  function liveAuthReportLines(ps, now) {
+    var out = [],
+      live = ps && ps.live,
+      auth = (ps && ps.auth) || [],
+      rows = [];
+    if (live && live.kind)
+      out.push(
+        "SESION VIVO: " +
+        Ka(live.kind) +
+        " | renovaciones ok " +
+        (live.renewOk || 0) +
+        ", fallidas " +
+        (live.renewFail || 0) +
+        " | misma sesion " +
+        (live.sameSession || 0) +
+        " | misma credencial CDN " +
+        (live.sameToken || 0)
+      );
+    var secs = function (v) {
+      return "number" == typeof v ? (v > 0 ? "+" : "") + v + "s" : "?";
+    };
+    for (var i = Math.max(0, auth.length - 6); i < auth.length; i++) {
+      var r = auth[i] || {};
+      rows.push(
+        "hace " +
+        Math.max(0, Math.round((now - (r.at || 0)) / 1e3)) +
+        "s " +
+        (r.k || "?") +
+        " " +
+        Ka(r.host || "?") +
+        " c=" +
+        (r.code || 0) +
+        " " +
+        (r.step || "?") +
+        " firma=" +
+        secs(r.lead) +
+        " reloj=" +
+        secs(r.tv) +
+        (r.why ? " (" + Ka(r.why) + ")" : "")
+      );
+    }
+    if (rows.length) out.push("RECHAZOS: " + rows.join(" | "));
+    return out;
   }
   function Ka(e) {
     var t = String(null == e ? "" : e);

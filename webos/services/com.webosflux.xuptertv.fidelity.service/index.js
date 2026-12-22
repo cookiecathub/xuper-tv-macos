@@ -599,6 +599,7 @@ function startHttpApi() {
               return magis.liveSignHeaders(signCtx, u, now);
             },
             refresh: refreshFn,
+            info: signCtx.info || null,
           };
         };
         var refreshLive = function (cb) {
