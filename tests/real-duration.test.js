@@ -174,15 +174,15 @@ test("an episode watched to its real end after a jump may advance", () => {
 
 test("the bar shows the target while steps accumulate", () => {
   const c = player({ Ir: 0, Er: null, Ye: false, Ze: 0, Cr: 100, pn: [], jr() {}, ai: String, pi() {}, si() {}, Rr() {},
-    Ae: {}, De: {}, Oe: { style: {} }, Ne: null, qe: null, setTimeout: () => 1, clearTimeout() {} });
+    Ae: {}, De: {}, Pe: null, Me: null, Oe: { style: {} }, Ne: null, qe: null, setTimeout: () => 1, clearTimeout() {} });
   c.xe = { currentTime: 0 };
   vm.runInNewContext(slice("function oi(e, t) {", "function si(e) {") + slice("function li(e) {", "function Hr() {") +
     "xRealDurations.ep1 = 1462; li(10); li(10);", c);
-  assert.equal(c.Ae.textContent, "120");
+  assert.equal(c.Ae.textContent, "2:00");
   vm.runInNewContext("oi(Vr(), Hr())", c);
-  assert.equal(c.Ae.textContent, "120", "playback updates do not move it back");
+  assert.equal(c.Ae.textContent, "2:00", "playback updates do not move it back");
   vm.runInNewContext("Ir = 5000; oi(Vr(), Hr())", c);
-  assert.equal(c.Ae.textContent, "1462");
+  assert.equal(c.Ae.textContent, "24:22");
   vm.runInNewContext("Ir = 0; oi(Vr(), Hr())", c);
-  assert.equal(c.Ae.textContent, "100");
+  assert.equal(c.Ae.textContent, "1:40");
 });

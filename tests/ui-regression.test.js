@@ -623,7 +623,7 @@ test("aspect mode keeps the real video ratio and persists the choice", () => {
     xe: null,
     X: { playback: { screen: 0 } },
     Y() {},
-    Yn() {},
+    xMenuRefresh() {},
   };
   context.xe = {
     videoWidth: 1920,
