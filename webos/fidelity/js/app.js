@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.157";
+  var APP_VERSION = "3.1.158";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -10982,7 +10982,7 @@
     smoothFallbackKey = "";
     smoothTsRetryKey = "";
     smoothSeekRetryKey = "";
-    X.relayTs = !1;
+    X.relayAlt = !1;
     xrKey = "";
     xr = !1;
   }
@@ -12498,7 +12498,9 @@
     panelUhdAsked = !1,
     copyTryKey = "",
     copyTryCount = 0,
-    Tr = null;
+    Tr = null,
+    /* Respuesta tardia de webOS.deviceInfo (llega despues del arranque). */
+    lateDeviceInfo = null;
   function panelInfo() {
     try {
       return (
@@ -12512,11 +12514,16 @@
   function xWebosVersion() {
     if (null !== Tr) return Tr;
     var e = "";
+    /* En webOSTV.js `sdkVersion` es la plataforma (tv.nyx.platformVersion) y
+       `version` el firmware (tv.nyx.firmwareVersion): solo sirve el primero. */
+    if (lateDeviceInfo && parseFloat(lateDeviceInfo.sdkVersion) > 0)
+      e = String(lateDeviceInfo.sdkVersion);
     /* No leer `webOS.systemInfo.version` ni `deviceInfo.version`: en modelos
        como 50UP7750PSB (webOS 6.0) devuelven la versión de firmware ("03.61")
        en vez de la plataforma y la app pide fMP4 en Modo Fluido (solo audio). */
     try {
-      window.webOS &&
+      !e &&
+        window.webOS &&
         window.webOS.systemInfo &&
         window.webOS.systemInfo.platformVersion &&
         (e = String(window.webOS.systemInfo.platformVersion));
@@ -12584,7 +12591,11 @@
       else if (cmMaj2 >= 68 && i < 4) i = 4;
     } catch (ex) {}
     try {
-      var mdl = String((panelInfo() && panelInfo().modelName) || "").toUpperCase();
+      var mdl = String(
+        (panelInfo() && panelInfo().modelName) ||
+          (lateDeviceInfo && lateDeviceInfo.modelName) ||
+          ""
+      ).toUpperCase();
       if (mdl) {
         if (/^\d{2}UA|OLED\d{2}[ABCGZ]5/i.test(mdl) && i < 10) i = 10;
         else if (/^\d{2}UT|OLED\d{2}[ABCGZ]4/i.test(mdl) && i < 9) i = 9;
@@ -13788,8 +13799,11 @@
        nativo no demuxa de forma fiable el MPEG-TS crudo y dejaba la pantalla
        en negro. Si el contenedor elegido falla, el reintento simétrico prueba
        el otro antes de volver a Modo Normal. Modo Normal no pasa por aquí. */
-    if (X.relayTs) return "ts";
-    if (ver >= 4) return "ts";
+    var ts = ver >= 4;
+    /* relayAlt = "usar el contenedor contrario al de esta TV". Antes la marca
+       era relayTs y en webOS 4+ el reintento volvia a pedir TS. */
+    if (X.relayAlt) ts = !ts;
+    if (ts) return "ts";
     return "mp4";
   }
   /* Cuadros descartados por el decodificador. En webOS 3.x y anteriores el
@@ -14243,7 +14257,7 @@
               /* Nuevo título: se descartan los reintentos por audio-sin-imagen
                  del título anterior. */
               (X.forceAvc = !1),
-              (X.relayTs = !1),
+              (X.relayAlt = !1),
               (smoothTsRetryKey = ""),
               (smoothSeekRetryKey = ""),
               (X.__xvManualQuiet = !1),
@@ -14270,7 +14284,7 @@
                     smoothSeekRetryKey = seekKey;
                     xSmoothExit = {
                       reason: "timeout_seek_retry",
-                      container: X.relayTs ? "ts" : "mp4",
+                      container: _r(),
                       width: xe ? xe.videoWidth || 0 : 0,
                       frames: xDecodedFrames(),
                       bytes: xVideoDecodedBytes(),
@@ -14296,7 +14310,7 @@
                   (xr = !0),
                   (xSmoothExit = {
                     reason: wdSeek > 0 ? "timeout_30s_seek" : "timeout_15s",
-                    container: X.relayTs ? "ts" : "mp4",
+                    container: _r(),
                     width: xe ? xe.videoWidth || 0 : 0,
                     frames: xDecodedFrames(),
                     bytes: xVideoDecodedBytes(),
@@ -14416,7 +14430,7 @@
               smoothSeekRetryKey = seekErrKey;
               xSmoothExit = {
                 reason: "error_" + t + " (reintento en la posición)",
-                container: X.relayTs ? "ts" : "mp4",
+                container: _r(),
                 width: xe ? xe.videoWidth || 0 : 0,
                 frames: xDecodedFrames(),
                 bytes: xVideoDecodedBytes(),
@@ -14441,8 +14455,8 @@
                posible y el primer error caía directo a Normal. Ahora, ante un
                error del decodificador, se reabre el MISMO relay en el otro
                contenedor una sola vez por título antes de abandonar el modo. */
-            var wasTs = !!X.relayTs;
-            X.relayTs = !wasTs;
+            var wasTs = "ts" === _r();
+            X.relayAlt = !X.relayAlt;
             X.forceAvc = !1;
             X.__xvNoVideoClock = void 0;
             xSmoothExit = {
@@ -14471,7 +14485,7 @@
             smoothFallbackKey = sfKey;
             xSmoothExit = {
               reason: "error_" + t,
-              container: X.relayTs ? "ts" : "mp4",
+              container: _r(),
               width: xe ? xe.videoWidth || 0 : 0,
               frames: xDecodedFrames(),
               bytes: xVideoDecodedBytes(),
@@ -14762,7 +14776,7 @@
                      el fMP4 puede informar videoWidth > 0 desde el header moov
                      pero decodificar 0 cuadros (ej. HEVC sin tag hvc1). Por eso
                      se comprueba tanto !xe.videoWidth como xDecodedFrames() === 0.
-                     En webOS 4+ se salta directo a MPEG-TS (X.relayTs = true),
+                     En webOS 4+ se arranca directo en MPEG-TS (ver _r),
                      que Starfish demuxa de forma nativa sin necesitar hvc1. */
                   if (
                     "player" === X.screen &&
@@ -14785,7 +14799,7 @@
                       ((xvNoVideoKey = nvKey),
                         (xvNoVideoTry = 0),
                         (X.forceAvc = !1),
-                        (X.relayTs = !1),
+                        (X.relayAlt = !1),
                         (X.__xvManualQuiet = !1),
                         (X.__xvNoVideoClock = void 0));
                     var nvNow = Date.now();
@@ -14845,18 +14859,18 @@
                         /* v3.1.116 — Probar el OTRO contenedor. Antes se
                            forzaba TS, que ya es el contenedor por defecto en
                            webOS 4+: el reintento repetía la misma fuente. */
-                        X.relayTs = !X.relayTs;
+                        X.relayAlt = !X.relayAlt;
                         X.__xvNoVideoClock = void 0;
                         console.warn(
                           "[xuper-vod] Modo Fluido solo audio; reintentando en " +
-                          (X.relayTs ? "MPEG-TS" : "fMP4")
+                          ("ts" === _r() ? "MPEG-TS" : "fMP4")
                         );
                         jr("Probando otro formato de vídeo…");
                         sr();
                         return;
                       }
                       xvNoVideoTry = 3;
-                      var nvContainer = X.relayTs ? "ts" : "mp4";
+                      var nvContainer = _r();
                       X.forceAvc = !1;
                       xSmoothExit = {
                         reason: "sin_imagen",
@@ -14866,7 +14880,7 @@
                         bytes: xVideoDecodedBytes(),
                         at: Date.now(),
                       };
-                      X.relayTs = !1;
+                      X.relayAlt = !1;
                       X.streamMode = "normal";
                       xr = !0;
                       /* El modo manual ya salió arriba con return: estas
@@ -16081,11 +16095,11 @@
       window.webOS &&
         "function" == typeof window.webOS.deviceInfo &&
         window.webOS.deviceInfo(function (e) {
-          if (e && (e.version || e.versionMajor || e.sdkVersion)) {
-            var t = parseFloat(
-              String(e.version || e.versionMajor || e.sdkVersion || "")
-            );
-            !isNaN(t) && t > 0 && (Tr = t);
+          /* No guardar `version` aqui: es el firmware y pisaba la version ya
+             corregida por motor y modelo. Se recalcula con todo lo conocido. */
+          if (e) {
+            lateDeviceInfo = e;
+            Tr = null;
           }
         });
     } catch (e) { }
