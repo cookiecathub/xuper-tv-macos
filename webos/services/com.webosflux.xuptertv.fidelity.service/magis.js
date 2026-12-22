@@ -2726,6 +2726,10 @@ function liveCdnsOf(e) {
           (s(o.main_addr, d), o.spared_addr && s(o.spared_addr, d));
       }
   }
+  /* Los servidores con otra firma (sign_type=cs) responden 403 a todo lo que
+     firma la app. Como respaldo dejaban el canal clavado ahi tras un corte
+     breve de los buenos: solo se usan si el portal no ofrece otros. */
+  if (t.length) return t;
   for (var c = 0; c < r.length; c++) {
     var f = r[c];
     if (f && "live" === f.tag)

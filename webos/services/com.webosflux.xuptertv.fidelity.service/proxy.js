@@ -993,6 +993,45 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
   }
   return n.join("\n");
 }
+/* Una falla breve de la CDN llegaba al reproductor como error y cortaba el
+   canal. Durante LIVE_HOLD_MS se repite la ultima lista buena: para HLS es una
+   lista sin segmentos nuevos, asi que el reproductor espera y vuelve a pedir. */
+var LIVE_HOLD_MS = 2e4;
+function isLiveManifest(r) {
+  return !!(r && r.isLive && !r.hlsState && /\.m3u8(?:[?#]|$)/i.test(r.url || ""));
+}
+/* Anota por que fallo un servidor de vivo. Los reintentos seguidos contra el
+   mismo servidor cuentan una vez, para no tapar el resto del diagnostico. */
+function noteLiveDown(r, res, host, sentAt, skew, why) {
+  var last = stats.auth[stats.auth.length - 1];
+  if (
+    !isLiveManifest(r) ||
+    (last &&
+      "caida" === last.step &&
+      last.host === String(host || "").slice(0, 60) &&
+      last.code === (res.statusCode || 0) &&
+      Date.now() - last.at < 5e3)
+  )
+    return;
+  noteAuthReject(r, res, host, "caida", sentAt, skew).why = safeReason(why);
+}
+function holdLiveManifest(e, t, r, n) {
+  var last = tokens[n] && tokens[n].lastManifest;
+  if (!isLiveManifest(r) || "GET" !== e.method || t.headersSent) return !1;
+  if (!last || Date.now() - last.at > LIVE_HOLD_MS) return !1;
+  try {
+    t.writeHead(200, {
+      "Content-Type": "application/vnd.apple.mpegurl",
+      "Content-Length": Buffer.byteLength(last.text),
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-cache, no-store",
+    });
+    t.end(last.text);
+  } catch (err) {
+    return !1;
+  }
+  return !0;
+}
 function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
   if (activeToken !== n) {
     var curTok = activeToken && tokens[activeToken],
@@ -1077,6 +1116,8 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               sentAt,
               usedSkew
             );
+          if (isServerErr || isDeadManifest)
+            noteLiveDown(r, o, reqHost, sentAt, usedSkew, "");
           if (isAuthErr || isServerErr || isDeadManifest) {
             /* Otra peticion ya renovo la sesion mientras esta viajaba con la
                firma anterior: se usa esa renovacion. Pedir otra al portal
@@ -1226,6 +1267,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               return void o.resume();
             }
             o.on("error", p);
+            if (holdLiveManifest(e, t, r, n)) return void o.resume();
             if (authRec)
               o.once("data", function (chunk) {
                 authRec.why = safeReason(chunk.toString("utf8", 0, 400));
@@ -1283,6 +1325,8 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                   isFirst,
                   r.hlsState || r
                 );
+                if (isLiveManifest(r) && tokens[n] && 200 === o.statusCode)
+                  tokens[n].lastManifest = { text: e, at: Date.now() };
                 noteHls(
                   String(rawManifest || "").replace(/^\uFEFF/, "").split(/\r?\n/),
                   r.isLive && r.is247,
@@ -1324,6 +1368,14 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
             (stats.errors++,
               (stats.lastError = String((o && (o.code || o.message)) || "error")),
               (stats.lastAt = Date.now()));
+            noteLiveDown(
+              r,
+              { statusCode: 0, headers: {} },
+              reqHost,
+              sentAt,
+              usedSkew,
+              (o && (o.code || o.message)) || "error"
+            );
             if (r && r.url) {
               var s = urlmod.parse(r.url).hostname,
                 a = dnsx.cached(s);
@@ -1448,7 +1500,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               try {
                 t.destroy();
               } catch (e) {}
-            else
+            else if (!holdLiveManifest(e, t, r, n))
               try {
                 (t.writeHead(502, {
                   "Content-Type": "text/plain",
