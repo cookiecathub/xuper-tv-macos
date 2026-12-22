@@ -9,7 +9,7 @@
 /* --- "Ajuste de reproducir" dialog --------------------------------------- */
 /* --- "Ajuste de reproducir" dialog (Audio y Subtítulos 10-Foot UI) --------------------------------------- */
 .dialog-playsettings-overlay {
-  background: rgba(0, 0, 0, 0.82) !important;
+  background: rgba(0, 0, 0, 0.45) !important;
   z-index: 1000 !important;
 }
 
@@ -25,7 +25,7 @@
   max-width: 90vw !important;
   max-height: 900px !important;
   height: auto !important;
-  background: rgba(14, 15, 18, 0.98) !important;
+  background: #141414 !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 20px !important;
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.95) !important;
@@ -44,9 +44,9 @@
   font-size: 34px !important;
   font-weight: 800 !important;
   color: #ffffff !important;
-  background: rgba(20, 22, 28, 0.95) !important;
+  background: none !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1) !important;
-  border-left: 6px solid #e50914 !important;
+  border-left: 0 !important;
   flex-shrink: 0 !important;
 }
 
@@ -62,7 +62,7 @@
 .dps-row {
   min-height: 54px !important;
   height: auto !important;
-  margin-bottom: 20px !important;
+  margin-bottom: 8px !important;
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
@@ -113,7 +113,8 @@
   flex-direction: row !important;
   align-items: center !important;
   flex-wrap: wrap !important;
-  gap: 12px !important;
+  padding: 6px !important;
+  margin-left: -6px !important;
 }
 
 .dps-btn {
@@ -124,28 +125,27 @@
   min-width: 110px !important;
   height: 50px !important;
   line-height: 48px !important;
-  margin: 0 !important;
+  margin: 6px 12px 6px 0 !important;
   padding: 0 24px !important;
   border-radius: 25px !important;
-  background: rgba(255, 255, 255, 0.07) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  color: #d1d5db !important;
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  color: #e5e7eb !important;
   font-size: 21px !important;
-  font-weight: 700 !important;
+  font-weight: 800 !important;
   box-sizing: border-box !important;
   cursor: pointer !important;
   outline: none !important;
   transition: all 0.15s ease !important;
+  font-family: inherit !important;
 }
 
 /* Estado seleccionado: Pill rubí cinema pulido */
 .dps-btn.is-selected {
-  background: -webkit-linear-gradient(135deg, rgba(229, 9, 20, 0.4) 0%, rgba(229, 9, 20, 0.2) 100%) !important;
-  background: linear-gradient(135deg, rgba(229, 9, 20, 0.4) 0%, rgba(229, 9, 20, 0.2) 100%) !important;
-  border: 2px solid #e50914 !important;
+  border: 2px solid rgba(255, 255, 255, 0.5) !important;
   color: #ffffff !important;
   font-weight: 800 !important;
-  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.35) !important;
+  background: rgba(255, 255, 255, 0.18) !important;
 }
 
 .dps-btn.is-selected::after {
@@ -156,16 +156,13 @@
 /* Estado con foco D-Pad */
 .dps-btn.is-focused,
 .dps-btn:hover {
-  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
+  background: #e50914 !important;
   border: 2px solid #ffffff !important;
   outline: none !important;
   color: #ffffff !important;
-  font-weight: 800 !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
-  -webkit-transform: scale(1.03) !important;
-  transform: scale(1.03) !important;
-  z-index: 10 !important;
+  box-shadow: none !important;
+  -webkit-transform: none !important;
+  transform: none !important;
 }
 
 .dps-btn.is-focused *,
@@ -233,10 +230,8 @@
 }
 
 .dps-switch.is-on {
-  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  border-color: #ff4d5a !important;
-  box-shadow: 0 4px 14px rgba(229, 9, 20, 0.4) !important;
+  background: rgba(255, 255, 255, 0.45) !important;
+  border-color: #ffffff !important;
 }
 
 .dps-switch.is-on .dps-switch-dot {
@@ -286,7 +281,7 @@
   display: flex !important;
   align-items: center !important;
   border-top: 1px solid rgba(255, 255, 255, 0.1) !important;
-  background: rgba(20, 22, 28, 0.95) !important;
+  background: none !important;
 }
 
 .dps-exit-btn {
@@ -294,21 +289,21 @@
   height: 52px !important;
   line-height: 50px !important;
   padding: 0 28px !important;
-  border-radius: 14px !important;
+  border-radius: 26px !important;
   background: rgba(255, 255, 255, 0.08) !important;
   border: 1px solid rgba(255, 255, 255, 0.2) !important;
   color: #ffffff !important;
   font-size: 22px !important;
   font-weight: 700 !important;
   cursor: pointer !important;
+  font-family: inherit !important;
 }
 
 .dps-exit-btn.is-focused {
-  background: rgba(255, 255, 255, 0.25) !important;
+  background: #e50914 !important;
   border: 2px solid #ffffff !important;
   outline: none !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 6px 18px rgba(0, 0, 0, 0.6) !important;
-  color: #ffffff !important;
+  box-shadow: none !important;
 }
 
 .dps-empty-note {
@@ -4260,367 +4255,419 @@ body,
   box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
 }
 
-/* --- 9. In-Player PlaySetting View (Bottom Sheet on Down Arrow) ------------ */
+/* --- 9. In-Player menu: one row of buttons under the progress bar --------- */
 .player-playsetting-view {
-  display: none !important;
+  display: none;
+  position: absolute;
+  left: 60px;
+  right: 60px;
+  top: auto;
+  bottom: 40px;
+  width: auto;
+  height: 68px;
+  padding: 0;
+  z-index: 8;
+  background: none;
+  white-space: nowrap;
 }
 
-.player-playsetting-view.is-active {
-  position: absolute !important;
-  left: 0 !important;
-  right: 0 !important;
-  top: auto !important;
-  bottom: 0 !important;
-  width: 1920px !important;
-  min-height: 480px !important;
-  max-height: 640px !important;
-  height: auto !important;
-  padding: 32px 84px 48px 84px !important;
-  background: -webkit-linear-gradient(bottom, rgba(8, 9, 12, 0.99) 0%, rgba(10, 11, 15, 0.96) 65%, rgba(14, 16, 22, 0.7) 88%, transparent 100%) !important;
-  background: linear-gradient(to top, rgba(8, 9, 12, 0.99) 0%, rgba(10, 11, 15, 0.96) 65%, rgba(14, 16, 22, 0.7) 88%, transparent 100%) !important;
-  -webkit-backdrop-filter: blur(28px) !important;
-  backdrop-filter: blur(28px) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
-  z-index: 100 !important;
-  box-sizing: border-box !important;
-  display: -webkit-box !important;
-  display: flex !important;
-  -webkit-box-orient: vertical !important;
-  -webkit-box-direction: normal !important;
-  flex-direction: column !important;
-  -webkit-box-pack: end !important;
-  justify-content: flex-end !important;
-  pointer-events: auto !important;
+.player-playsetting-view.is-active,
+.player-vod-infobar.is-active ~ .player-playsetting-view {
+  display: block;
 }
 
-.psv-header {
-  width: 100% !important;
-  display: flex !important;
-  align-items: flex-end !important;
-  justify-content: space-between !important;
-  margin-bottom: 20px !important;
-  padding-bottom: 16px !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
-  flex-shrink: 0 !important;
-}
-
-.psv-header-info {
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 0 !important;
-}
-
-.psv-header-title {
-  font-size: 38px !important;
-  line-height: 46px !important;
-  font-weight: 900 !important;
-  color: #ffffff !important;
-  letter-spacing: -0.5px !important;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95) !important;
-}
-
-.psv-header-sub {
-  font-size: 22px !important;
-  line-height: 28px !important;
-  font-weight: 600 !important;
-  color: #a3a29b !important;
-  margin-top: 4px !important;
-}
-
-.psv-scroll {
-  width: 100% !important;
-  display: flex !important;
-  flex-direction: column !important;
-  gap: 0 !important;
-  max-height: 460px !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  scrollbar-width: none !important;
-  padding: 4px 0 8px 0 !important;
-}
-
-.psv-scroll::-webkit-scrollbar {
-  display: none !important;
-}
-
-.psv-row {
-  width: 100% !important;
-  margin-bottom: 16px !important;
-  display: flex !important;
-  flex-direction: column !important;
-}
-
-.psv-row.is-hidden {
-  display: none !important;
-}
-
-.psv-title {
-  font-size: 20px !important;
-  font-weight: 800 !important;
-  letter-spacing: 1.4px !important;
-  color: #a1a1aa !important;
-  text-transform: uppercase !important;
-  border-left: 4px solid #e50914 !important;
-  padding-left: 12px !important;
-  margin-bottom: 12px !important;
-  line-height: 26px !important;
-}
-
-.psv-row.is-row-focused .psv-title {
-  color: #ffffff !important;
-}
-
-.psv-grid {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 0 !important;
-  width: 100% !important;
-  overflow-x: auto !important;
-  scrollbar-width: none !important;
-  padding: 4px 0 8px 0 !important;
-}
-
-.psv-grid::-webkit-scrollbar {
-  display: none !important;
+.player-vod-infobar.is-scrubbing ~ .player-playsetting-view,
+#screen-player.is-mini .player-playsetting-view {
+  display: none;
 }
 
 .psv-btn {
-  height: 58px !important;
-  line-height: 56px !important;
-  padding: 0 30px !important;
-  border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.07) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  color: #f4f4f5 !important;
-  font-size: 24px !important;
-  font-weight: 700 !important;
-  margin-right: 14px !important;
-  flex-shrink: 0 !important;
-  white-space: nowrap !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4) !important;
-  -webkit-transition: transform 0.15s ease, background 0.15s, border-color 0.15s !important;
-  transition: transform 0.15s ease, background 0.15s, border-color 0.15s !important;
-  cursor: pointer !important;
-  box-sizing: border-box !important;
+  display: inline-block;
+  width: auto;
+  height: 68px;
+  line-height: 64px;
+  margin: 0 10px 0 0;
+  padding: 0 24px;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 25px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
 }
 
-.psv-btn:last-child {
-  margin-right: 0 !important;
+.psv-btn svg {
+  width: 32px;
+  height: 32px;
+  margin-right: 14px;
+  vertical-align: middle;
 }
 
-.psv-btn.is-selected {
-  background: rgba(229, 9, 20, 0.28) !important;
-  border-color: #e50914 !important;
-  color: #ffffff !important;
-  font-weight: 700 !important;
+.psv-btn span {
+  vertical-align: middle;
 }
 
 .psv-btn.is-focused,
 .psv-btn:hover {
-  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
-  background: linear-gradient(135deg, #e50914 0%, #b80710 100%) !important;
+  background: #e50914 !important;
   border: 2px solid #ffffff !important;
   outline: none !important;
   color: #ffffff !important;
-  font-weight: 800 !important;
-  -webkit-transform: scale(1.03) !important;
-  transform: scale(1.03) !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6) !important;
-  z-index: 10 !important;
-}
-
-.psv-btn.is-focused *,
-.psv-btn:hover * {
-  color: #ffffff !important;
-}
-
-.psv-mode-help {
-  margin-top: 12px !important;
-  font-size: 18px !important;
-  color: #a1a1aa !important;
-  line-height: 24px !important;
-}
-
-/* Chapter selection within bottom sheet */
-.psv-season-btn,
-.psv-all-episodes-btn {
-  height: 52px !important;
-  line-height: 52px !important;
-  margin-right: 12px !important;
-  padding: 0 24px !important;
-  border-radius: 10px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  color: #e6e0d4 !important;
-  font-size: 22px !important;
-  font-weight: 600 !important;
-}
-
-.psv-season-btn.is-selected {
-  border-color: #e50914 !important;
-  background: rgba(229, 9, 20, 0.25) !important;
-  color: #ffffff !important;
-}
-
-.psv-season-btn.is-focused,
-.psv-season-btn:hover,
-.psv-all-episodes-btn.is-focused,
-.psv-all-episodes-btn:hover {
-  background: rgba(255, 255, 255, 0.22) !important;
-  border-color: #ffffff !important;
-  outline: none !important;
-  color: #ffffff !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 4px 12px rgba(0, 0, 0, 0.5) !important;
-}
-
-.psv-ep-btn {
-  width: 120px !important;
-  min-width: 120px !important;
-  height: 64px !important;
-  line-height: 64px !important;
-  margin-right: 12px !important;
-  border-radius: 12px !important;
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
-  color: #ffffff !important;
-  font-size: 26px !important;
-  font-weight: 700 !important;
-  text-align: center !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5) !important;
-  -webkit-transition: transform 0.15s ease, background 0.15s !important;
-  transition: transform 0.15s ease, background 0.15s !important;
-}
-
-.psv-ep-btn.is-selected,
-.psv-ep-btn.is-current {
-  background: rgba(229, 9, 20, 0.3) !important;
-  border-color: #e50914 !important;
-  color: #ffffff !important;
-}
-
-.psv-ep-btn.is-focused,
-.psv-ep-btn:hover {
-  background: rgba(255, 255, 255, 0.22) !important;
-  border-color: #ffffff !important;
-  outline: none !important;
-  color: #ffffff !important;
+  box-shadow: none !important;
   -webkit-transform: none !important;
   transform: none !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 6px 18px rgba(0, 0, 0, 0.7) !important;
-  z-index: 10 !important;
 }
 
-.psv-ep-btn.is-focused *,
-.psv-ep-btn:hover * {
-  color: #ffffff !important;
+/* Subtitles move above the menu while it is in use. */
+.player-subtitles.shift-up {
+  bottom: 330px !important;
 }
 
-.psv-range-btn {
-  height: 42px !important;
-  line-height: 42px !important;
-  padding: 0 18px !important;
-  margin-right: 12px !important;
-  border-radius: 8px !important;
-  background: rgba(255, 255, 255, 0.06) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  color: #a3a29b !important;
-  font-size: 20px !important;
-  font-weight: 600 !important;
-}
-
-.psv-range-btn.is-selected {
-  background: rgba(229, 9, 20, 0.25) !important;
-  border-color: #e50914 !important;
-  color: #ffffff !important;
-}
-
-.psv-range-btn.is-focused,
-.psv-range-btn:hover {
-  background: rgba(255, 255, 255, 0.22) !important;
-  border-color: #ffffff !important;
-  outline: none !important;
-  box-shadow: 0 0 0 2px #ffffff !important;
-  color: #ffffff !important;
-  -webkit-transform: scale(1.025) !important;
-  transform: scale(1.025) !important;
+.player-subtitles.pos-middle.shift-up {
+  bottom: 42% !important;
 }
 
 /* --- 10. VOD InfoBar & Seekbar -------------------------------------------- */
 .player-vod-infobar {
-  background: -webkit-linear-gradient(bottom, rgba(18, 18, 18, 0.98) 0%, rgba(18, 18, 18, 0.75) 55%, rgba(18, 18, 18, 0) 100%) !important;
-  background: linear-gradient(to top, rgba(18, 18, 18, 0.98) 0%, rgba(18, 18, 18, 0.75) 55%, rgba(18, 18, 18, 0) 100%) !important;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 440px;
+  background: -webkit-linear-gradient(bottom, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.5) 50%, rgba(0, 0, 0, 0) 100%);
 }
 
-.vod-infobar-poster {
-  border-radius: 12px !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8) !important;
+.vod-infobar-poster,
+.player-vod-infobar .vod-mode-badge.is-on {
+  display: none;
+}
+
+.vod-infobar-content {
+  left: 84px;
+  right: 84px;
+  bottom: 136px;
+  height: auto;
+  display: block;
+}
+
+.vod-infobar-title {
+  max-width: 1500px;
+  font-size: 48px;
+  line-height: 58px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+
+.vod-infobar-sub {
+  margin: 2px 0 24px;
+  min-height: 34px;
+  font-size: 27px;
+  line-height: 34px;
+  font-weight: 500;
+  color: #e5e5e5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+
+.vod-seekbar-row {
+  margin-bottom: 0;
 }
 
 .vod-seekbar {
-  height: 10px !important;
-  background: rgba(255, 255, 255, 0.18) !important;
-  border-radius: 6px !important;
+  height: 8px;
+  margin: 0 28px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .vod-seek-buffered {
-  background: rgba(255, 255, 255, 0.35) !important;
-  border-radius: 6px !important;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
 }
 
 .vod-seek-progress {
-  background: #e50914 !important;
-  border-radius: 6px !important;
-  box-shadow: 0 0 10px rgba(229, 9, 20, 0.8) !important;
+  background: #e50914;
+  border-radius: 4px;
 }
 
 .vod-seek-thumb {
-  width: 22px !important;
-  height: 22px !important;
-  border-radius: 50% !important;
-  background: #ffffff !important;
-  box-shadow: 0 0 10px rgba(255, 255, 255, 0.8), 0 0 14px rgba(229, 9, 20, 0.6) !important;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  background: #e50914;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 
 .vod-seekbar.is-focused,
 .vod-seekbar.is-scrubbing {
-  height: 14px !important;
-  outline: none !important;
-  box-shadow: 0 0 0 2px #ffffff, 0 0 16px rgba(255, 255, 255, 0.5) !important;
+  height: 12px;
+  outline: none;
+  box-shadow: none;
 }
 
-.vod-time-current {
-  font-size: 26px !important;
-  font-weight: 700 !important;
-  color: #ffffff !important;
-}
-
+.vod-time-current,
 .vod-time-total {
-  font-size: 26px !important;
-  font-weight: 600 !important;
-  color: #a3a29b !important;
+  width: auto;
+  min-width: 90px;
+  font-size: 26px;
+  font-weight: 600;
+  color: #ffffff;
 }
 
-.vod-infobar-title {
-  font-size: 36px !important;
-  font-weight: 800 !important;
-  color: #ffffff !important;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9) !important;
+.vod-seek-bubble {
+  display: none;
+  position: absolute;
+  bottom: 26px;
+  width: 130px;
+  height: 46px;
+  line-height: 46px;
+  margin-left: -65px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #141414;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+  z-index: 5;
 }
 
-.vod-tip {
-  background: rgba(255, 255, 255, 0.08) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  padding: 6px 14px !important;
-  border-radius: 8px !important;
-  margin-left: 14px !important;
+.vod-seekbar.is-seeking .vod-seek-bubble {
+  display: block;
+}
+
+.vod-tips-seek {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: -84px;
+}
+
+.player-vod-infobar.is-scrubbing .vod-tips-seek {
+  display: -webkit-box;
+  display: flex;
+}
+
+.vod-infobar-tips .vod-tip {
+  margin: 0 40px 0 0;
 }
 
 .vod-tip span {
-  font-size: 19px !important;
-  font-weight: 600 !important;
-  color: #e9e4d8 !important;
+  margin-left: 0;
+  font-size: 23px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.vod-tip .vod-key,
+.player-next-btn .vod-key {
+  display: inline-block;
+  min-width: 34px;
+  height: 34px;
+  line-height: 32px;
+  margin-right: 12px;
+  padding: 0 9px;
+  border-radius: 6px;
+  box-sizing: border-box;
+  background: none;
+  border: 1px solid currentColor;
+  color: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.vod-key i {
+  display: inline-block;
+  border: 7px solid transparent;
+  vertical-align: middle;
+}
+
+.vod-key .vod-left { border-right: 10px solid #ffffff; border-left: 0; margin-right: 8px; }
+.vod-key .vod-right { border-left: 10px solid #ffffff; border-right: 0; }
+.vod-key .vod-up { border-bottom: 10px solid #ffffff; border-top: 0; }
+
+/* Next episode card */
+.player-next {
+  display: none;
+  position: absolute;
+  right: 84px;
+  bottom: 84px;
+  padding: 24px 14px 26px 28px;
+  z-index: 9;
+  box-sizing: border-box;
+  border-radius: 10px;
+  background: rgba(20, 20, 20, 0.96);
+}
+
+.player-next.is-active {
+  display: block;
+}
+
+.player-vod-infobar.is-active ~ .player-next {
+  bottom: 330px;
+}
+
+#screen-player.is-mini .player-next {
+  display: none;
+}
+
+.player-next-count {
+  margin-bottom: 18px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.player-next-btn {
+  display: inline-block;
+  height: 58px;
+  line-height: 58px;
+  margin-right: 14px;
+  padding: 0 24px 0 14px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  font-size: 23px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.player-next-btn.is-main {
+  background: #e50914;
+  color: #ffffff;
+}
+
+/* Section 13 also reaches the children of the focused progress bar. */
+#vod-seekbar .vod-seek-bubble {
+  color: #141414 !important;
+}
+
+/* Audio and subtitles dialog, episode list: same red focus. */
+#dialog-playsettings .dps-btn.is-selected.is-focused {
+  background: #e50914 !important;
+  border-color: #ffffff !important;
+}
+
+.player-episodes {
+  background: #141414;
+  border-top: 0;
+  box-shadow: none;
+}
+
+/* Artwork of the series, fading into the panel. */
+.pe-art {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 800px;
+  height: 340px;
+  background: #141414 center 25% no-repeat;
+  background-size: cover;
+}
+
+.pe-art:after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: -3px;
+  left: -3px;
+  background: -webkit-linear-gradient(top, rgba(20, 20, 20, 0) 40%, #141414 100%), -webkit-linear-gradient(left, #141414 0%, rgba(20, 20, 20, 0) 60%);
+  background: linear-gradient(180deg, rgba(20, 20, 20, 0) 40%, #141414 100%), linear-gradient(90deg, #141414 0%, rgba(20, 20, 20, 0) 60%);
+}
+
+.pe-head,
+.pe-body,
+.pe-hint {
+  position: relative;
+}
+
+.pe-ep .pe-num {
+  width: 92px;
+  min-width: 92px;
+  font-size: 34px;
+}
+
+.pe-ep .pe-thumb {
+  background-position: center;
+  background-size: cover;
+}
+
+.pe-ranges {
+  position: relative;
+  height: 62px;
+  min-height: 62px;
+  margin-bottom: 16px;
+}
+
+.pe-season.pe-range.is-selected {
+  border-color: #e50914;
+  background: #141414;
+}
+
+#player-episodes .pe-season.pe-range.is-focused {
+  border-color: #ffffff;
+  background: #e50914;
+}
+
+.pe-season.pe-range {
+  min-width: 150px;
+  height: 60px;
+  background: rgba(20, 20, 20, 0.8);
+  padding: 0 22px;
+  font-size: 26px;
+  -webkit-box-flex: 0;
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
+}
+
+.pe-season.is-selected {
+  border-color: #e50914;
+  background: rgba(20, 20, 20, 0.7);
+}
+
+.pe-season.is-focused {
+  border-color: #ffffff;
+  background: #e50914;
+  box-shadow: none;
+}
+
+.pe-ep .pe-badge {
+  background: #e50914;
+  color: #ffffff;
+}
+
+/* The focused episode is a solid red row: impossible to lose on a TV. */
+#player-episodes .pe-ep.is-focused {
+  background: #e50914 !important;
+  border-color: #ffffff;
+  box-shadow: none;
+}
+
+#player-episodes .pe-season.is-focused,
+#player-episodes .pe-season.is-focused *,
+#player-episodes .pe-ep.is-focused,
+#player-episodes .pe-ep.is-focused * {
+  color: #ffffff !important;
+}
+
+#player-episodes .pe-ep.is-focused .pe-badge {
+  background: rgba(20, 20, 20, 0.35);
+}
+
+#player-episodes .pe-ep.is-focused .pe-thumb-play,
+#player-episodes .pe-ep.is-focused .pe-thumb-play * {
+  color: #ffffff !important;
 }
 
 /* --- 11. "Ajuste de reproducir" Dialog (Consolidado al inicio de clean.css) --- */
@@ -4717,10 +4764,6 @@ button:hover,
 .tab-item:hover,
 .detail-btn.is-focused,
 .detail-btn:hover,
-.psv-btn.is-focused,
-.psv-btn:hover,
-.psv-ep-btn.is-focused,
-.psv-ep-btn:hover,
 .account-action-btn.is-focused,
 .account-action-btn:hover,
 .settings-item.is-focused,
@@ -4740,10 +4783,6 @@ button:hover *,
 .tab-item:hover *,
 .detail-btn.is-focused *,
 .detail-btn:hover *,
-.psv-btn.is-focused *,
-.psv-btn:hover *,
-.psv-ep-btn.is-focused *,
-.psv-ep-btn:hover *,
 .account-action-btn.is-focused *,
 .account-action-btn:hover *,
 .settings-item.is-focused *,
@@ -6607,7 +6646,7 @@ body.is-focused {
   margin-left: 18px;
   margin-right: auto;
   padding: 5px 14px;
-  border-radius: 10px;
+  border-radius: 20px;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: 0.5px;
@@ -6742,13 +6781,6 @@ body.is-focused {
    would otherwise clip that type. */
 #app.is-small-ui .settings-group,
 #app.is-small-ui .settings-desc,
-#app.is-small-ui .psv-header-badge,
-#app.is-small-ui .psv-tip-pill,
-#app.is-small-ui .psv-ep-prefix,
-#app.is-small-ui .psv-ep-status-tag,
-#app.is-small-ui .psv-ep-title,
-#app.is-small-ui .psv-range-btn,
-#app.is-small-ui .psv-all-episodes-btn,
 #app.is-small-ui .pe-col-label,
 #app.is-small-ui .pe-ep .pe-meta,
 #app.is-small-ui .pe-ep .pe-desc,
@@ -6775,21 +6807,8 @@ body.is-focused {
 #app.is-small-ui .tabs-brand-text {
   height: 68px !important;
 }
-#app.is-small-ui .psv-ep-btn {
-  width: 220px !important;
-  min-width: 220px !important;
-  height: 132px !important;
-}
-#app.is-small-ui .psv-ep-title {
-  max-width: 180px !important;
-}
-#app.is-small-ui .psv-range-btn,
-#app.is-small-ui .psv-all-episodes-btn {
-  height: 46px !important;
-  line-height: 46px !important;
-}
 #app.is-small-ui .pe-ep {
-  min-height: 176px !important;
+  min-height: 112px !important;
 }
 #app.is-small-ui .pe-ep .pe-desc {
   line-height: 30px !important;

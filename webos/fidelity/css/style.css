@@ -2461,14 +2461,19 @@ div, section, span { outline: none; }
   margin-top: -60px;
   width: 120px;
   height: 120px;
-  background-position: center center;
-  background-repeat: no-repeat;
-  background-size: contain;
+  border-radius: 50%;
+  background: rgba(20, 20, 20, .72);
   opacity: 0;
   -webkit-transition: opacity .2s ease;
   transition: opacity .2s ease;
   pointer-events: none;
   z-index: 8;
+}
+.player-osd-icon svg {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 28px;
 }
 .player-osd-icon.is-active {
   opacity: 1;
@@ -2965,451 +2970,31 @@ div, section, span { outline: none; }
 }
 
 /* Header inside playsetting view */
-.psv-header {
-  display: -webkit-box;
-  display: flex;
-  -webkit-box-pack: justify;
-  justify-content: space-between;
-  -webkit-box-align: end;
-  align-items: flex-end;
-  margin-bottom: 20px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  flex-shrink: 0;
-}
-.psv-header-info {
-  display: -webkit-box;
-  display: flex;
-  -webkit-box-orient: vertical;
-  flex-direction: column;
-}
-.psv-header-badge {
-  font-size: 14px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #e0a84e;
-  text-transform: uppercase;
-  margin-bottom: 4px;
-}
-.psv-header-title {
-  font-size: 36px;
-  line-height: 42px;
-  font-weight: 800;
-  color: #ffffff;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
-}
-.psv-header-sub {
-  font-size: 20px;
-  line-height: 26px;
-  color: #a4abb8;
-  margin-top: 4px;
-  font-weight: 500;
-}
-.psv-header-tips {
-  display: -webkit-box;
-  display: flex;
-  gap: 10px;
-}
-.psv-tip-pill {
-  display: -webkit-inline-box;
-  display: inline-flex;
-  -webkit-box-align: center;
-  align-items: center;
-  gap: 6px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 15px;
-  color: #c5cbd4;
-  font-weight: 500;
-}
-.psv-tip-key {
-  font-weight: 800;
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.18);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
 
-.psv-scroll {
-  overflow-y: auto;
-  overflow-x: hidden;
-  max-height: 720px;
-  padding: 4px 0 16px 0;
-}
-.psv-scroll::-webkit-scrollbar { display: none; }
 
-.psv-row {
-  margin-bottom: 22px;
-  flex-shrink: 0;
-}
-.psv-row:last-child { margin-bottom: 0; }
-.psv-row.is-hidden { display: none; }
 
-.psv-title {
-  font-size: 20px;
-  line-height: 26px;
-  color: #8c93a0;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 1px;
-  white-space: nowrap;
-  display: -webkit-box;
-  display: flex;
-  -webkit-box-align: center;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  transition: color 0.2s ease;
-}
-.psv-title-icon {
-  font-size: 20px;
-}
-.psv-row.is-row-focused .psv-title {
-  color: #ffffff;
-  text-shadow: 0 0 10px rgba(224, 168, 78, 0.5);
-}
 
-.psv-grid,
-.psv-seasons-row,
-.psv-groups-row {
-  display: -webkit-box;
-  display: flex;
-  margin-top: 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 4px 0;
-}
-.psv-grid::-webkit-scrollbar,
-.psv-seasons-row::-webkit-scrollbar,
-.psv-groups-row::-webkit-scrollbar { display: none; }
 
 /* Season pills */
-.psv-seasons-row {
-  display: -webkit-box;
-  display: flex;
-  margin-bottom: 10px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 4px 0;
-}
-.psv-season-btn {
-  height: 46px;
-  min-width: 140px;
-  margin-right: 10px;
-  padding: 0 20px;
-  border: 1.5px solid rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  background: rgba(35, 40, 50, 0.85);
-  color: #c4c9d4;
-  font-size: 19px;
-  font-weight: 600;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  display: -webkit-inline-box;
-  display: inline-flex;
-  -webkit-box-align: center;
-  align-items: center;
-  -webkit-box-pack: center;
-  justify-content: center;
-  flex-shrink: 0;
-  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
-}
-.psv-season-btn.is-selected {
-  background: rgba(224, 168, 78, 0.28);
-  border-color: #e0a84e;
-  color: #ffffff;
-}
-.psv-season-btn.is-focused {
-  background: #e0a84e;
-  border-color: #ffffff;
-  outline: 3px solid #ffffff;
-  color: #ffffff;
-  transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 4px 16px rgba(224, 168, 78, 0.6);
-  z-index: 10;
-}
 
 /* Episodes row */
-#psv-episodes-row {
-  display: block;
-  overflow: visible;
-  margin-top: 4px;
-}
-.psv-episode-numbers {
-  display: -webkit-box;
-  display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 6px 0;
-  margin-bottom: 6px;
-}
-.psv-episode-numbers::-webkit-scrollbar { display: none; }
 
-.psv-ep-btn {
-  width: 164px;
-  min-width: 164px;
-  height: 96px;
-  margin-right: 12px;
-  margin-bottom: 0;
-  padding: 6px 10px;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  background: rgba(30, 35, 44, 0.9);
-  color: #ffffff;
-  outline: none;
-  cursor: pointer;
-  position: relative;
-  box-sizing: border-box;
-  display: -webkit-box;
-  display: flex;
-  -webkit-box-orient: vertical;
-  flex-direction: column;
-  -webkit-box-align: center;
-  align-items: center;
-  -webkit-box-pack: center;
-  justify-content: center;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
 
-.psv-ep-num-wrap {
-  display: -webkit-box;
-  display: flex;
-  -webkit-box-align: baseline;
-  align-items: baseline;
-  gap: 5px;
-}
-.psv-ep-prefix {
-  font-size: 15px;
-  font-weight: 600;
-  color: #8e95a2;
-  text-transform: uppercase;
-}
-.psv-ep-num {
-  font-size: 40px;
-  font-weight: 800;
-  line-height: 44px;
-  color: #ffffff;
-}
 
-.psv-ep-status-tag {
-  margin-top: 3px;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 2px 8px;
-  border-radius: 4px;
-  background: rgba(224, 168, 78, 0.85);
-  color: #ffffff;
-}
-.psv-ep-title {
-  margin-top: 2px;
-  font-size: 13px;
-  color: #9da3af;
-  max-width: 125px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 /* Selected state: currently playing */
-.psv-ep-btn.is-current,
-.psv-ep-btn.is-selected {
-  border-color: #e0a84e;
-  background: rgba(224, 168, 78, 0.22);
-}
-.psv-ep-btn.is-current .psv-ep-prefix,
-.psv-ep-btn.is-selected .psv-ep-prefix {
-  color: #ff4d58;
-}
 
 /* Focus state */
-.psv-ep-btn.is-focused {
-  background: #e0a84e;
-  border-color: #ffffff;
-  outline: 3px solid #ffffff;
-  box-shadow: 0 6px 20px rgba(224, 168, 78, 0.7);
-  transform: translateY(-4px) scale(1.06);
-  z-index: 10;
-}
-.psv-ep-btn.is-focused .psv-ep-prefix,
-.psv-ep-btn.is-focused .psv-ep-num,
-.psv-ep-btn.is-focused .psv-ep-title {
-  color: #ffffff;
-}
-.psv-ep-btn.is-focused .psv-ep-status-tag {
-  background: #ffffff;
-  color: #e0a84e;
-}
 
 /* Ranges row */
-.psv-episode-ranges {
-  display: -webkit-box;
-  display: flex;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 4px 0;
-  margin-top: 6px;
-  -webkit-box-align: center;
-  align-items: center;
-}
-.psv-episode-ranges::-webkit-scrollbar { display: none; }
 
-.psv-range-btn {
-  height: 38px;
-  min-width: 120px;
-  margin-right: 10px;
-  padding: 0 16px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 8px;
-  background: rgba(42, 48, 58, 0.7);
-  color: #b8bec8;
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 38px;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  display: -webkit-inline-box;
-  display: inline-flex;
-  -webkit-box-align: center;
-  align-items: center;
-  -webkit-box-pack: center;
-  justify-content: center;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-}
-.psv-range-btn.is-selected {
-  background: rgba(224, 168, 78, 0.35);
-  border-color: #e0a84e;
-  color: #ffffff;
-}
-.psv-range-btn.is-focused {
-  background: #e0a84e;
-  border-color: #ffffff;
-  outline: 2px solid #ffffff;
-  color: #ffffff;
-  transform: scale(1.05);
-  box-shadow: 0 4px 14px rgba(224, 168, 78, 0.6);
-}
 
-.psv-all-episodes-btn {
-  height: 38px;
-  padding: 0 18px;
-  margin-left: 6px;
-  border: 1px dashed rgba(255, 255, 255, 0.3);
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-  font-size: 17px;
-  font-weight: 600;
-  outline: none;
-  cursor: pointer;
-  box-sizing: border-box;
-  display: -webkit-inline-box;
-  display: inline-flex;
-  -webkit-box-align: center;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: all 0.15s ease;
-}
-.psv-all-episodes-btn.is-focused {
-  background: #e0a84e;
-  border-style: solid;
-  border-color: #ffffff;
-  outline: 2px solid #ffffff;
-  color: #ffffff;
-  transform: scale(1.05);
-  box-shadow: 0 4px 14px rgba(224, 168, 78, 0.6);
-}
 
-.psv-selection-empty {
-  font-size: 19px;
-  color: #8c93a0;
-  padding: 16px 0;
-  font-style: italic;
-}
 
 /* General pill button */
-.psv-btn {
-  width: auto;
-  min-width: 250px;
-  height: 66px;
-  margin-right: 12px;
-  padding: 0 24px;
-  border: 1.5px solid rgba(255, 255, 255, 0.1);
-  border-radius: 12px;
-  background: rgba(32, 38, 48, 0.88);
-  color: #ffffff;
-  font-size: 22px;
-  font-weight: 600;
-  outline: none;
-  cursor: pointer;
-  position: relative;
-  box-sizing: border-box;
-  display: -webkit-inline-box;
-  display: inline-flex;
-  -webkit-box-align: center;
-  align-items: center;
-  -webkit-box-pack: center;
-  justify-content: center;
-  gap: 10px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
-}
-.psv-btn.is-selected {
-  border-color: #e0a84e;
-  background: rgba(224, 168, 78, 0.24);
-  color: #ffffff;
-}
-.psv-btn.is-focused {
-  background: -webkit-linear-gradient(135deg, #e50914 0%, #b80710 100%);
-  background: linear-gradient(135deg, #e50914 0%, #b80710 100%);
-  border: 2px solid #ffffff;
-  outline: none;
-  box-shadow: 0 0 0 2px #ffffff, 0 8px 24px rgba(229, 9, 20, 0.6);
-  transform: scale(1.03);
-  z-index: 10;
-}
 
-#psv-btn-p1, #psv-btn-p2 {
-  min-width: 280px;
-  padding: 0 24px;
-  font-size: 22px;
-}
 
 /* Selected marker: 22x22 red/white check circle */
-.psv-check {
-  display: none;
-  width: 22px;
-  height: 22px;
-  margin-right: 8px;
-  border-radius: 50%;
-  background: #e0a84e;
-  color: #ffffff;
-  font-size: 14px;
-  line-height: 22px;
-  text-align: center;
-  font-weight: bold;
-  flex-shrink: 0;
-  border: 1px solid #ffffff;
-}
-.psv-btn.is-selected .psv-check {
-  display: block;
-}
-.psv-btn.is-focused .psv-check {
-  background: #ffffff;
-  color: #e0a84e;
-}
 
 /* ------------------------------------------------------------------
    Season/episode browser (in-player). Full-screen, Netflix-style:

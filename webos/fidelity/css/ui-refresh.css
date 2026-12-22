@@ -8,7 +8,6 @@
 .settings-item,
 .pb-opt,
 .dps-btn,
-.psv-btn,
 .da-btn,
 .da-exit-btn,
 .dps-exit-btn,
@@ -22,7 +21,6 @@
 .settings-item.is-focused,
 .pb-opt.is-focused,
 .dps-btn.is-focused,
-.psv-btn.is-focused,
 .da-btn.is-focused,
 .da-exit-btn.is-focused,
 .dps-exit-btn.is-focused,
@@ -274,58 +272,6 @@
   padding: 0 72px 54px 72px;
   background: -webkit-linear-gradient(top, rgba(0,0,0,0) 0%, rgba(0,0,0,.72) 38%, rgba(0,0,0,.96) 100%);
   background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.72) 38%, rgba(0,0,0,.96) 100%);
-}
-.psv-row {
-  margin-bottom: 20px;
-  padding: 12px 0 2px;
-  border-top: 1px solid rgba(255, 255, 255, .07);
-}
-.psv-row:first-child {
-  border-top: 0;
-}
-.psv-title {
-  font-size: 27px;
-  line-height: 34px;
-  letter-spacing: 1.8px;
-  font-weight: bold;
-  color: #8f8e88;
-}
-.psv-row.is-row-focused .psv-title {
-  font-size: 34px;
-  line-height: 42px;
-  color: #ffffff;
-}
-.psv-btn {
-  border-radius: 12px;
-  background: #1b1b1b;
-  color: #e6e0d4;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
-}
-.psv-btn.is-focused {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  box-shadow: 0 0 0 2px #ffffff;
-  -webkit-transform: scale(1.025);
-  transform: scale(1.025);
-}
-.psv-btn.is-selected {
-  color: #ffffff;
-}
-.psv-ep-btn {
-  border-radius: 10px;
-}
-.psv-ep-btn.is-focused,
-.psv-ep-btn.is-selected.is-focused,
-.psv-ep-btn.is-current.is-focused {
-  background: rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  outline: none;
-  box-shadow: 0 0 0 2px #ffffff, 0 4px 12px rgba(0, 0, 0, 0.5);
-  -webkit-transform: scale(1.015);
-  transform: scale(1.015);
-}
-.psv-range-btn.is-selected {
-  color: #f3d9a8;
 }
 
 .home-sidebar-bg {

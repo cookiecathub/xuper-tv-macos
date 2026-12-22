@@ -6,9 +6,9 @@
      1920px design canvas; app.js scales that canvas to the actual display. -->
 <meta name="viewport" content="width=device-width, height=device-height, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Xuper Port webOS</title>
-<link rel="stylesheet" href="css/style.css?v=3.1.163">
-<link rel="stylesheet" href="css/ui-refresh.css?v=3.1.163">
-<link rel="stylesheet" href="css/clean.css?v=3.1.163">
+<link rel="stylesheet" href="css/style.css?v=3.1.167">
+<link rel="stylesheet" href="css/ui-refresh.css?v=3.1.167">
+<link rel="stylesheet" href="css/clean.css?v=3.1.167">
 <!-- webOS 1.0-3.5 polyfills for legacy WebKit / Chromium -->
 <script>
 if (typeof Symbol === 'undefined') {
@@ -102,7 +102,7 @@ if (!Array.prototype.findIndex) {
   <section id="screen-welcome" class="screen is-active">
     <div class="welcome-logo"><img src="images/logo-mark.png" alt="Xuper Port webOS"></div>
     <div class="welcome-name">Xuper Port webOS</div>
-    <div class="welcome-version">v3.1.163</div>
+    <div class="welcome-version">v3.1.167</div>
     <div class="welcome-loading"><img id="welcome-loading-img" alt="" src="assets/original/welcome/img_welcome_loading1.png"></div>
     <div class="welcome-free">100% GRATIS · Prohibida su venta · Grupo oficial: t.me/+9f4I_N2BqddkZGYx</div>
   </section>
@@ -199,25 +199,35 @@ if (!Array.prototype.findIndex) {
     <div class="player-vod-infobar" id="player-vod-infobar">
       <img class="vod-infobar-poster" id="vod-infobar-poster" alt="" src="assets/original/common/bg_placehoder_vertical.png">
       <div class="vod-infobar-content">
+        <div class="vod-heading">
+          <div class="vod-infobar-title" id="vod-infobar-title"></div>
+          <div class="vod-mode-badge" id="vod-mode-badge"></div>
+        </div>
+        <div class="vod-infobar-sub" id="vod-infobar-sub"></div>
         <div class="vod-seekbar-row">
-          <span class="vod-time-current" id="vod-time-current">00:00:00</span>
+          <span class="vod-time-current" id="vod-time-current">0:00</span>
           <div class="vod-seekbar" id="vod-seekbar">
             <div class="vod-seek-buffered" id="vod-seek-buffered"></div>
             <div class="vod-seek-progress" id="vod-seek-progress"></div>
             <div class="vod-seek-thumb" id="vod-seek-thumb"></div>
+            <div class="vod-seek-bubble" id="vod-seek-bubble"></div>
           </div>
-          <span class="vod-time-total" id="vod-time-total">00:00:00</span>
+          <span class="vod-time-total" id="vod-time-total">--:--</span>
         </div>
-        <div class="vod-bottom-row">
-          <div class="vod-infobar-title" id="vod-infobar-title"></div>
-          <div class="vod-mode-badge" id="vod-mode-badge"></div>
-          <div class="vod-infobar-tips">
-            <div class="vod-tip"><img src="assets/original/common/icon_info_exit.png" alt=""><span>Salir</span></div>
-            <div class="vod-tip"><img src="assets/original/common/icon_info_ok.png" alt=""><span>Pausa/Play</span></div>
-            <div class="vod-tip"><img src="assets/original/common/icon_info_back.png" alt=""><span>-10s</span></div>
-            <div class="vod-tip"><img src="assets/original/common/icon_info_fast.png" alt=""><span>+10s</span></div>
-            <div class="vod-tip"><img src="assets/original/common/icon_info_menu.png" alt=""><span>Ajustes (Abajo)</span></div>
-          </div>
+        <div class="vod-infobar-tips vod-tips-seek">
+          <div class="vod-tip"><span class="vod-key"><i class="vod-left"></i><i class="vod-right"></i></span><span>Mover</span></div>
+          <div class="vod-tip"><span class="vod-key">OK</span><span>Ir a este minuto</span></div>
+          <div class="vod-tip"><span class="vod-key"><i class="vod-up"></i></span><span>Cancelar</span></div>
+        </div>
+      </div>
+    </div>
+    <!-- Next episode notice, last 10 seconds of an episode -->
+    <div class="player-next" id="player-next">
+      <div class="player-next-body">
+        <div class="player-next-count" id="player-next-count"></div>
+        <div class="player-next-actions">
+          <div class="player-next-btn is-main" id="player-next-play"><span class="vod-key">OK</span>Ver ahora</div>
+          <div class="player-next-btn" id="player-next-cancel"><span class="vod-key">BACK</span>Cancelar</div>
         </div>
       </div>
     </div>
@@ -228,6 +238,7 @@ if (!Array.prototype.findIndex) {
          left, episode list on the right; both scroll with focus. Replaces the
          cramped season/group/episode pill rows of the reference panel. -->
     <div class="player-episodes" id="player-episodes">
+      <div class="pe-art" id="pe-art"></div>
       <div class="pe-head">
         <div class="pe-title" id="pe-title"></div>
         <div class="pe-sub" id="pe-sub"></div>
@@ -239,54 +250,24 @@ if (!Array.prototype.findIndex) {
         </div>
         <div class="pe-episodes-col">
           <div class="pe-col-label" id="pe-season-label">Episodios</div>
+          <div class="pe-seasons pe-ranges scrollable" id="pe-ranges"></div>
           <div class="pe-episodes scrollable" id="pe-episodes"></div>
         </div>
       </div>
       <div class="pe-hint">
         <span class="pe-key">OK</span><span class="pe-hint-text">Reproducir</span>
+        <span class="pe-key">← →</span><span class="pe-hint-text">Saltar 10</span>
         <span class="pe-key">BACK</span><span class="pe-hint-text">Volver</span>
       </div>
     </div>
 
-    <!-- VOD In-Player Bottom Settings (PlaySettingView)
-         Mirrors com.module.playsetting.view.PlaySettingView: one vertical
-         list of rows, each row = title + horizontal grid of 306x72 pills.
-         Rows are hidden when the portal has no data for them. -->
+    <!-- VOD menu: one row of buttons under the progress bar. -->
     <div class="player-playsetting-view" id="player-playsetting-view">
-      <div class="psv-header">
-        <div class="psv-header-info">
-          <div class="psv-header-title" id="psv-header-title"></div>
-          <div class="psv-header-sub" id="psv-header-sub"></div>
-        </div>
-      </div>
-      <div class="psv-scroll scrollable" id="psv-scroll">
-        <!-- Chapter picker (series only; JS hides it for movies). -->
-        <div class="psv-row" id="psv-sec-selection">
-          <div class="psv-title">CAPÍTULOS</div>
-          <div id="psv-episodes-row"></div>
-        </div>
-
-        <!-- Two rows only: playback mode + audio, then screen format. -->
-        <div class="psv-row" id="psv-sec-player">
-          <div class="psv-title">REPRODUCCIÓN</div>
-          <div class="psv-grid scrollable" id="psv-player-row">
-            <button class="psv-btn focusable" id="psv-btn-p2">Normal</button>
-            <button class="psv-btn focusable" id="psv-btn-p1">Modo Fluido</button>
-            <button class="psv-btn focusable psv-btn-config" id="psv-btn-config">Audio y subtítulos</button>
-          </div>
-          <div class="psv-mode-help">Modo Fluido corrige películas con tirones. Puede tardar un poco más en iniciar.</div>
-        </div>
-
-        <div class="psv-row" id="psv-sec-aspect">
-          <div class="psv-title">PANTALLA</div>
-          <div class="psv-grid scrollable" id="psv-aspect-row">
-            <button class="psv-btn focusable" data-aspect="cover">Pantalla completa</button>
-            <button class="psv-btn focusable" data-aspect="contain">Normal</button>
-            <button class="psv-btn focusable" data-aspect="16-9">16:9</button>
-            <button class="psv-btn focusable" data-aspect="4-3">4:3</button>
-          </div>
-        </div>
-      </div>
+      <button class="psv-btn focusable" id="psv-btn-episodes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="14" height="11" rx="1.5"/><path d="M7 5h12.5a1.5 1.5 0 0 1 1.5 1.5V16"/></svg><span>Episodios</span></button>
+      <button class="psv-btn focusable" id="psv-btn-config"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M6.5 12h4M13.5 12h4M6.5 15.5h7M16.5 15.5h1"/></svg><span>Audio y subtítulos</span></button>
+      <button class="psv-btn focusable" id="psv-btn-screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/></svg><span id="psv-screen-label">Pantalla: Original</span></button>
+      <button class="psv-btn focusable" id="psv-btn-mode"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0"/></svg><span id="psv-mode-label">Modo Fluido: No</span></button>
+      <button class="psv-btn focusable" id="psv-btn-next"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l11 7-11 7zM19.5 5v14"/></svg><span>Siguiente episodio</span></button>
     </div>
   </section>
 
@@ -306,7 +287,7 @@ if (!Array.prototype.findIndex) {
        the same dialog over the details page, as the real app does. -->
   <div class="dialog-playsettings-overlay" id="dialog-playsettings">
       <div class="dialog-playsettings-box">
-        <div class="dps-header">Ajuste de reproducir</div>
+        <div class="dps-header">Audio y subtítulos</div>
         <div class="dps-body scrollable">
           <!-- Audio Row -->
           <div class="dps-row" id="dps-row-audio">
@@ -362,7 +343,7 @@ if (!Array.prototype.findIndex) {
           </div>
         </div>
         <div class="dps-footer">
-          <button class="dps-exit-btn focusable" id="dps-btn-exit">Salida</button>
+          <button class="dps-exit-btn focusable" id="dps-btn-exit">Cerrar</button>
         </div>
       </div>
     </div>
@@ -506,6 +487,6 @@ if (!Array.prototype.findIndex) {
 <script src="config/api.js"></script>
 <!-- Marca de agua de distribución: lo genera tools/build-ipk.ps1 -Channel. -->
 <script src="js/build-channel.js"></script>
-<script src="js/app.js?v=3.1.163"></script>
+<script src="js/app.js?v=3.1.167"></script>
 </body>
 </html>

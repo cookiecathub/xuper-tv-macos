@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.163";
+  var APP_VERSION = "3.1.167";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -1754,6 +1754,12 @@
         if (a.left < i.left + 8) deltaX = -(i.left - a.left + 24);
         else if (a.right > i.right - 8) deltaX = a.right - i.right + 24;
       }
+      /* Rects are screen pixels, scroll offsets are layout pixels: a 720p web
+         view scales the app, so the episode list stopped short of the focus. */
+      if (t.classList.contains("pe-episodes") || t.classList.contains("pe-seasons")) {
+        if (i.height > 0) deltaY *= t.offsetHeight / i.height;
+        if (i.width > 0) deltaX *= t.offsetWidth / i.width;
+      }
       if (deltaX !== 0 || deltaY !== 0) {
         if (t.classList.contains("catalog-rail") && deltaX !== 0) {
           /* Riel horizontal de catalogo usa revealRailCard */
@@ -1772,8 +1778,7 @@
         (X.focus && X.focus.classList.remove("is-focused"),
           (X.focus = e),
           e.classList.add("is-focused"),
-          e._onFocus && e._onFocus(),
-          Nn());
+          e._onFocus && e._onFocus());
         var i = t("home-tabs");
         if (i && "home" === X.screen) {
           var r = n(e, ".home-tabs");
@@ -2425,6 +2430,11 @@
         return void (e.preventDefault && e.preventDefault());
       }
     }
+    if (xNextCardKey(t, a))
+      return void (
+        e.preventDefault && e.preventDefault(),
+        e.stopPropagation && e.stopPropagation()
+      );
     if ("search" === X.screen && !e.ctrlKey && !e.altKey && !e.metaKey) {
       if (8 === t || "Backspace" === a) {
         if (X.searchQuery && X.searchQuery.length > 0) {
@@ -10731,10 +10741,15 @@
         var i = pn[pn.length - 1];
         i && i.end > 0 && (a = Math.round(i.end + 60));
       }
-      if (((e = Number(e) || 0), (Ae.textContent = ai(e)), !a || a <= 0))
+      e = Number(e) || 0;
+      var known = a > 0;
+      Ae.textContent = xClock(e);
+      if (!known)
         e > (a = x(X.playerItem) ? 2700 : 6300) && (a = Math.round(1.15 * e));
-      De.textContent = ai(a);
+      /* Sin duracion conocida no se inventa un total. */
+      De.textContent = known ? "-" + xClock(a - e) : "--:--";
       var n = Math.min(100, Math.max(0, (e / a) * 100));
+      xShowSeekTarget(e, n);
       if (
         ((Oe.style.width = n.toFixed(2) + "%"),
           Ne && (Ne.style.left = n.toFixed(2) + "%"),
@@ -10748,29 +10763,44 @@
         } catch (e) { }
     }
   }
+  /* 8:39 o 1:02:05: sin ceros de relleno. */
+  function xClock(seconds) {
+    var s = Math.max(0, Math.floor(Number(seconds) || 0)),
+      h = Math.floor(s / 3600),
+      two = function (n) {
+        return (n < 10 ? "0" : "") + n;
+      };
+    return h
+      ? h + ":" + two(Math.floor(s / 60) % 60) + ":" + two(s % 60)
+      : Math.floor(s / 60) + ":" + two(s % 60);
+  }
+  /* Globo con el minuto de destino, solo mientras se busca. */
+  var xSeekBubble = null;
+  function xShowSeekTarget(at, percent) {
+    var seeking = !!Ye || !!(Ir && "vod" === X.playerMode);
+    Pe && Pe.classList.toggle("is-seeking", seeking);
+    Me && Me.classList.toggle("is-scrubbing", !!Ye);
+    if (!seeking || !xSeekBubble) return;
+    xSeekBubble.textContent = xClock(at);
+    xSeekBubble.style.left = percent.toFixed(2) + "%";
+  }
   function si(e) {
-    (Re || (Re = t("player-osd-icon")),
-      Re &&
-      (ti && (clearTimeout(ti), (ti = null)),
-        "pause" === e
-          ? ((Re.style.backgroundImage =
-            "url(assets/original/common/icon_status_pause.png)"),
-            Re.classList.add("is-active"))
-          : "forward" === e
-            ? ((Re.style.backgroundImage =
-              "url(assets/original/common/icon_status_forward.png)"),
-              Re.classList.add("is-active"),
-              (ti = setTimeout(function () {
-                Re.classList.remove("is-active");
-              }, 900)))
-            : "backward" === e
-              ? ((Re.style.backgroundImage =
-                "url(assets/original/common/icon_status_backward.png)"),
-                Re.classList.add("is-active"),
-                (ti = setTimeout(function () {
-                  Re.classList.remove("is-active");
-                }, 900)))
-              : Re.classList.remove("is-active")));
+    var shapes = {
+      pause: "M6 5h4v14H6zM14 5h4v14h-4z",
+      forward: "M4 5.5v13l8-6.5zM12.5 5.5v13l8-6.5z",
+      backward: "M20 5.5v13L12 12zM11.5 5.5v13L3.5 12z",
+    };
+    if (!(Re || (Re = t("player-osd-icon")))) return;
+    ti && (clearTimeout(ti), (ti = null));
+    if (!shapes[e]) return void Re.classList.remove("is-active");
+    Re.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="#ffffff"><path d="' + shapes[e] + '"/></svg>';
+    Re.classList.add("is-active");
+    /* La pausa queda a la vista; el avance y el retroceso se van solos. */
+    if ("pause" !== e)
+      ti = setTimeout(function () {
+        Re.classList.remove("is-active");
+      }, 900);
   }
   function di() {
     if (xe)
@@ -10792,7 +10822,10 @@
   function ci() {
     (X.infoTimer && clearTimeout(X.infoTimer),
       (X.infoTimer = setTimeout(function () {
-        ((X.infoTimer = null), "player" !== X.screen || X.channelsOpen || ui());
+        X.infoTimer = null;
+        /* Con el menu en uso la barra no se esconde. */
+        if (zi) return ci();
+        "player" !== X.screen || X.channelsOpen || ui();
       }, ei)));
   }
   function pi() {
@@ -10807,6 +10840,7 @@
           we && we.classList.remove("is-active"))
         : (we && we.classList.add("is-active"),
           Me && Me.classList.remove("is-active")),
+      "vod" === X.playerMode && xMenuRefresh(),
       ci());
   }
   function ui() {
@@ -10823,14 +10857,7 @@
   }
   var hi = null,
     mi = null,
-    gi = null,
-    yi = null,
     bi = null,
-    Ci = null,
-    wi = null,
-    Si = null,
-    xi = null,
-    Ti = null,
     _i = null,
     ki = null,
     Li = null,
@@ -11373,23 +11400,15 @@
     if ((hi || lr(), hi)) {
       ((zi = !0),
         (ji = !1),
-        ui(),
-        qn(),
+        pi(),
         hi.classList.add("is-active"),
         Bi && Bi.classList.add("shift-up"),
         Mn(X.playerItem, function () {
-          zi && qn();
+          zi && xMenuRefresh();
         }),
         Dn());
       var e = X.playerItem;
-      var initFocus = null;
-      if (x(e) && yi) {
-        var t = yi.querySelector(".psv-ep-btn");
-        if (t) initFocus = t;
-      }
-      if (!initFocus) {
-        initFocus = (x(e) && _i) ? _i : bi;
-      }
+      var initFocus = x(e) && _i ? _i : bi;
       if (window.DialogManager) {
         window.DialogManager.open("playSettingView", hi, {
           returnFocus: Ce,
@@ -11406,6 +11425,7 @@
               hi.style.display = "";
             }
             if (Bi) Bi.classList.remove("shift-up");
+            ui();
           }
         });
       } else {
@@ -11424,159 +11444,75 @@
       Bi && Bi.classList.remove("shift-up"),
       !skipFocus && ("player" !== X.screen || ji || rt(Ce)));
   }
-  function qn() {
-    var e = X.focus ? n(X.focus, ".psv-row") : null,
-      t = e ? e.id : "",
-      a = e && X.focus ? X.focus.textContent : "";
-    if (
-      (Rn(),
-        (function () {
-          if (!Si) return;
-          Si.classList.remove("is-hidden");
-        })(),
-        Kn(),
-        Yn(),
-        Nn(),
-        zi && t && hi)
-    )
-      for (var i = hi.querySelectorAll(".psv-row"), r = 0; r < i.length; r++)
-        if (i[r].id === t) {
-          for (
-            var o = i[r].querySelectorAll(".focusable"), s = null, l = 0;
-            l < o.length;
-            l++
-          )
-            if (o[l].textContent === a) {
-              s = o[l];
-              break;
-            }
-          var d = s || ot(i[r]);
-          d && rt(d, !0);
-          break;
-        }
+  /* Menu del reproductor: una fila de botones debajo de la barra. */
+  function xMenuSmooth() {
+    return "relay" === X.streamMode || "smooth" === X.streamMode;
   }
-  function Nn() {
-    if (hi) {
-      for (var e = hi.querySelectorAll(".psv-row"), t = 0; t < e.length; t++)
-        e[t].classList.remove("is-row-focused");
-      var a = X.focus ? n(X.focus, ".psv-row") : null;
-      a && a.classList.add("is-row-focused");
-    }
+  function xMenuRefresh() {
+    var item = X.playerItem,
+      label = t("psv-mode-label"),
+      formats = { cover: "Completa", contain: "Original", "16-9": "16:9", "4-3": "4:3" };
+    if (!label) return;
+    t("psv-btn-episodes").style.display = item && x(item) ? "" : "none";
+    t("psv-btn-next").style.display = xNextEpisode() ? "" : "none";
+    label.textContent = "Modo Fluido: " + (xMenuSmooth() ? "Sí" : "No");
+    t("psv-screen-label").textContent = "Pantalla: " + (formats[tn] || "Original");
   }
-  function Rn() {
-    if (gi) {
-      var t = X.playerItem;
-      if (t && x(t)) {
-        if (((gi.style.display = "block"), yi)) {
-          a(yi);
-          var i = Vn(t),
-            n = i[X.playerSeasonIndex] || i[0],
-            r =
-              n &&
-                n.id === (t.seasonId || t.id) &&
-                t.episodes &&
-                t.episodes.length
-                ? t.episodes
-                : (n && n._episodes) || t.episodes || [];
-          if (r.length) {
-            for (var o = 0, s = 0; s < r.length; s++)
-              if (
-                X.playerEpisode &&
-                (r[s].id === X.playerEpisode.id ||
-                  r[s].number === X.playerEpisode.number)
-              ) {
-                o = s;
-                break;
-              }
-            var l = wa(r.length);
-            (void 0 === X.playerEpisodeRange ||
-              X.playerEpisodeRange >= l.length) &&
-              (X.playerEpisodeRange = Math.floor(o / 20));
-            for (
-              var d = l[X.playerEpisodeRange] || l[0],
-              c = e("div", "psv-episode-numbers scrollable"),
-              p = d.start;
-              p < d.end;
-              p++
-            )
-              (function (t, a) {
-                var i = String(
-                  void 0 !== t.number && null !== t.number ? t.number : a + 1
-                ),
-                  n = e(
-                    "button",
-                    "psv-ep-btn focusable" + (a === o ? " is-selected" : ""),
-                    i
-                  );
-                ((n._activate = function () {
-                  Xn(t);
-                }),
-                  (n._onMove = function (dir) {
-                    /* Baja a REPRODUCCIÓN (Normal / Modo Fluido). */
-                    if ("down" !== dir) return !1;
-                    var row = document.getElementById("psv-player-row"),
-                      first = row ? row.querySelector(".psv-btn") || ot(row) : null;
-                    return first ? (rt(first), !0) : !1;
-                  }),
-                  c.appendChild(n));
-              })(r[p], p);
-            yi.appendChild(c);
-            for (
-              var u = e("div", "psv-episode-ranges scrollable"), v = 0;
-              v < l.length;
-              v++
-            )
-              (function (t, a) {
-                var i = e(
-                  "button",
-                  "psv-range-btn focusable" +
-                  (t === X.playerEpisodeRange ? " is-selected" : ""),
-                  a.start + 1 + "-" + a.end
-                );
-                ((i._activate = function () {
-                  ((X.playerEpisodeRange = t), Rn());
-                  var e = yi.querySelector(".psv-ep-btn");
-                  e && rt(e);
-                }),
-                  (i._onFocus = function () {
-                    vr(u, i);
-                  }),
-                  (i._onMove = (function (rangeIndex, rangeButton) {
-                    return function (direction) {
-                      if ("left" === direction) {
-                        if (rangeIndex > 0 && u.children[rangeIndex - 1])
-                          return (rt(u.children[rangeIndex - 1]), !0);
-                        return !0;
-                      }
-                      if ("right" === direction) {
-                        if (rangeIndex + 1 < u.children.length && u.children[rangeIndex + 1])
-                          return (rt(u.children[rangeIndex + 1]), !0);
-                        return !0;
-                      }
-                      if ("up" === direction) {
-                        var episodeButton = yi.querySelector(".psv-ep-btn.is-selected") || yi.querySelector(".psv-ep-btn");
-                        return episodeButton ? (rt(episodeButton), !0) : !0;
-                      }
-                      if ("down" === direction) {
-                        var playerRow = document.getElementById("psv-player-row"),
-                          firstMode = playerRow
-                            ? playerRow.querySelector(".psv-btn") || ot(playerRow)
-                            : null;
-                        return firstMode ? (rt(firstMode), !0) : !1;
-                      }
-                      return !1;
-                    };
-                  })(t, i)),
-                  u.appendChild(i));
-              })(v, l[v]);
-            yi.appendChild(u);
-          } else
-            yi.appendChild(
-              e("div", "psv-selection-empty", "Temporadas y episodios")
-            );
-        }
-      } else gi.style.display = "none";
+  function xMenuMove(button, direction) {
+    var all = hi.querySelectorAll(".psv-btn"),
+      visible = [],
+      i,
+      target;
+    if ("up" === direction) {
+      On(!0);
+      Fr();
+      return !0;
     }
+    for (i = 0; i < all.length; i++)
+      ("none" !== all[i].style.display) && visible.push(all[i]);
+    i = visible.indexOf(button);
+    target =
+      "left" === direction ? visible[i - 1] : "right" === direction ? visible[i + 1] : null;
+    target && rt(target);
+    /* La fila es todo el menu: ninguna flecha debe salir a otra pantalla. */
+    return !0;
+  }
+  function xMenuBind() {
+    var actions = {
+        "psv-btn-episodes": function () {
+          Bn();
+        },
+        "psv-btn-config": function () {
+          er();
+        },
+        "psv-btn-screen": function () {
+          var order = ["cover", "contain", "16-9", "4-3"];
+          Zn(order[(order.indexOf(tn) + 1) % order.length], !0);
+          Dn();
+        },
+        "psv-btn-mode": function () {
+          Tn(bn(), !xMenuSmooth());
+          Kn();
+          Dn();
+          sr();
+        },
+        "psv-btn-next": function () {
+          var next = xNextEpisode();
+          next && Xn(next);
+        },
+      },
+      id;
+    for (id in actions)
+      (function (button) {
+        button._activate = actions[id];
+        button._onMove = function (direction) {
+          return xMenuMove(button, direction);
+        };
+      })(t(id));
+  }
+  function Kn() {
+    xMenuRefresh();
+    xUpdateVodModeBadge();
   }
   function Vn(e) {
     return e && e.seasons && e.seasons.length
@@ -11626,6 +11562,24 @@
       n
     );
   }
+  /* Titulo y linea de temporada/episodio, sin repetir el nombre de la serie. */
+  function xPlayerHeading(item, episode) {
+    var title = String((item && item.title) || "");
+    if (!item || !episode || !x(item)) return { title: title, sub: "" };
+    var m = /^(.*\S)[\s\-–_]+[TtSs](\d+)$/.exec(title),
+      season = Vn(item)[X.playerSeasonIndex || 0],
+      number = m ? Number(m[2]) : (season && season.number) || 0,
+      count =
+        void 0 !== episode.number && null !== episode.number
+          ? episode.number
+          : episode.seriesNumber,
+      name = Un(item, episode, 0),
+      parts = [];
+    number && parts.push("Temporada " + number);
+    count && parts.push("Episodio " + count);
+    /^Episodio \d+$/.test(name) || parts.push(name);
+    return { title: m ? m[1] : title, sub: parts.join(" · ") };
+  }
   function Fn(e) {
     var t = String((e && e.duration) || "").trim(),
       a = /^(\d+):(\d+)(?::(\d+))?$/.exec(t);
@@ -11659,6 +11613,7 @@
           (X.playerSeasonIndex = X.detailSeason || 0)),
         (X.episodeBrowserOpen = !0),
         (X.browserSeason = X.playerSeasonIndex || 0),
+        (X.episodeBrowserPage = -1),
         ki.classList.add("is-active"),
         fi(),
         (function () {
@@ -11686,6 +11641,7 @@
           ((function (t, i) {
             if (!Ii || !Ei) return;
             (a(Ii), (Ei.style.display = "flex"));
+            var rangeRow = document.getElementById("pe-ranges");
             for (var n = 0; n < i.length; n++)
               (function (t) {
                 var a = e(
@@ -11717,6 +11673,7 @@
                       return !0;
                     }
                     if ("down" === e) {
+                      if (rangeRow.children.length) return xEpisodeListExit();
                       var tEp =
                         (Ai && Ai.querySelector(".pe-ep.is-current")) ||
                         (Ai && ot(Ai));
@@ -11771,7 +11728,7 @@
     var i = Vn(a)[X.browserSeason],
       n = i && i._episodes ? i._episodes : [];
     if (!i || !n.length) return !1;
-    var r = Math.ceil(n.length / 20),
+    var r = Math.ceil(n.length / EPISODE_PAGE),
       o = Math.max(0, Math.min(r - 1, (X.episodeBrowserPage || 0) + e));
     return o === X.episodeBrowserPage
       ? !1
@@ -11783,6 +11740,115 @@
         }, 0),
         !0);
   }
+  /* El portal no trae una foto por episodio: se usa la imagen de la serie, una
+     sola descarga reducida para la cabecera y todas las filas. */
+  var xEpisodeArtRequest = null,
+    xEpisodeArtSource = "",
+    xEpisodeArtUrl = "";
+  function xEpisodeArt(item) {
+    var source = (item && (item.backdrop || item.landscape || item.poster)) || "",
+      request = (xEpisodeArtRequest = {}),
+      paint = function (url) {
+        if (request !== xEpisodeArtRequest || !Ai) return;
+        xEpisodeArtSource = source;
+        xEpisodeArtUrl = url;
+        var image = url ? 'url("' + url.replace(/"/g, "%22") + '")' : "",
+          thumbs = Ai.querySelectorAll(".pe-thumb");
+        t("pe-art").style.backgroundImage = image;
+        for (var i = 0; i < thumbs.length; i++)
+          thumbs[i].style.backgroundImage = image;
+      };
+    if (source && !(source === xEpisodeArtSource && xEpisodeArtUrl))
+      xLoadArt(source, 640, paint);
+    else paint(source && xEpisodeArtUrl);
+  }
+  /* Series largas (One Piece trae 1180 capitulos): una fila de rangos para
+     saltar directo. Se dibuja solo la pagina elegida para no llenar la TV. */
+  var EPISODE_PAGE = 50,
+    xEpisodeRangeTimer = null;
+  function xEpisodePageOf(list) {
+    for (var i = 0; X.playerEpisode && i < list.length; i++)
+      if (sameEpisode(list[i], X.playerEpisode))
+        return Math.floor(i / EPISODE_PAGE);
+    return 0;
+  }
+  function xEpisodeRangeShow(page, enter) {
+    clearTimeout(xEpisodeRangeTimer);
+    if (page !== X.episodeBrowserPage) {
+      X.episodeBrowserPage = page;
+      jn(X.playerItem, Vn(X.playerItem)[X.browserSeason]);
+    }
+    var row = enter && (Ai.querySelector(".pe-ep.is-current") || ot(Ai));
+    row && rt(row);
+  }
+  /* Desde la lista se sale a los rangos o, si no hay, a las temporadas. */
+  function xEpisodeListExit() {
+    var chip = t("pe-ranges").children[X.episodeBrowserPage];
+    if (!chip && Ei && "none" !== Ei.style.display)
+      chip = Ii && (Ii.children[X.browserSeason] || ot(Ii));
+    chip && rt(chip);
+    return !0;
+  }
+  /* Izquierda y derecha avanzan de a 10; desde el primero se sale de la lista. */
+  function xEpisodeJump(index, step, total) {
+    var target = Math.max(0, Math.min(total - 1, index + step)),
+      page = Math.floor(target / EPISODE_PAGE),
+      row = target % EPISODE_PAGE;
+    if (step < 0 && 0 === index) return xEpisodeListExit();
+    if (page !== X.episodeBrowserPage)
+      return changeEpisodePage(page - X.episodeBrowserPage, row);
+    row = Ai.querySelectorAll(".pe-ep")[row];
+    row && rt(row);
+    return !0;
+  }
+  function xEpisodeRanges(total, page) {
+    var row = t("pe-ranges"),
+      pages = total > EPISODE_PAGE ? Math.ceil(total / EPISODE_PAGE) : 0,
+      single = Vn(X.playerItem).length < 2,
+      chip,
+      i;
+    if (row._total !== total) {
+      row._total = total;
+      a(row);
+      for (i = 0; i < pages; i++) row.appendChild(xEpisodeRangeChip(row, i, total));
+    }
+    row.style.display = pages ? "" : "none";
+    if (Ei) Ei.style.display = pages && single ? "none" : "flex";
+    for (i = 0; i < pages; i++)
+      row.children[i].classList.toggle("is-selected", i === page);
+    chip = row.children[page];
+    if (chip && !row.contains(X.focus))
+      row.scrollLeft = Math.max(0, chip.offsetLeft - (row.clientWidth - chip.offsetWidth) / 2);
+  }
+  function xEpisodeRangeChip(row, page, total) {
+    var first = page * EPISODE_PAGE,
+      chip = e(
+        "div",
+        "pe-season pe-range focusable",
+        first + 1 + "-" + Math.min(total, first + EPISODE_PAGE)
+      );
+    chip._onFocus = function () {
+      /* Con la flecha sostenida solo se dibuja el rango donde se detiene. */
+      clearTimeout(xEpisodeRangeTimer);
+      xEpisodeRangeTimer = setTimeout(function () {
+        X.episodeBrowserOpen && X.focus === chip && xEpisodeRangeShow(page);
+      }, 220);
+    };
+    chip._onMove = function (direction) {
+      var next = null;
+      if ("down" === direction) xEpisodeRangeShow(page, !0);
+      else if ("left" === direction) next = row.children[page - 1];
+      else if ("right" === direction) next = row.children[page + 1];
+      else if ("up" === direction && Ei && "none" !== Ei.style.display)
+        next = Ii.children[X.browserSeason];
+      next && rt(next);
+      return !0;
+    };
+    chip._activate = function () {
+      xEpisodeRangeShow(page, !0);
+    };
+    return chip;
+  }
   function jn(t, i) {
     if (Ai && i) {
       a(Ai);
@@ -11792,6 +11858,7 @@
           : i._episodes || [];
       if (!r.length)
         return (
+          xEpisodeRanges(0, 0),
           Ai.appendChild(e("div", "pe-loading", "Cargando episodios…")),
           void Hn(t, i, function (e) {
             if (
@@ -11804,11 +11871,15 @@
             }
           })
         );
-      var o = 20,
+      if (!(X.episodeBrowserPage >= 0)) X.episodeBrowserPage = xEpisodePageOf(r);
+      var o = EPISODE_PAGE,
         s = Math.max(0, Math.min(Math.ceil(r.length / o) - 1, X.episodeBrowserPage || 0)),
         l = s * o,
         d = Math.min(r.length, l + o);
       X.episodeBrowserPage = s;
+      var hasMore = d < r.length,
+        total = r.length,
+        firstRow = l;
       for (var c = l; c < d; c++)
         (function (a, i) {
           var n = e("div", "pe-ep focusable"),
@@ -11838,25 +11909,26 @@
               var t = Ai ? Ai.querySelectorAll(".pe-ep") : [],
                 a = 0;
               for (a = 0; a < t.length; a++) if (t[a] === n) break;
-              return "left" === e
-                ? (Ii && rt(Ii.children[X.browserSeason] || ot(Ii)), !0)
-                : ("right" === e || "down" === e) &&
-                  a === t.length - 1 &&
-                  s + 1 < Math.ceil(r.length / o)
-                  ? changeEpisodePage(1, 0)
-                  : ("left" === e || "right" === e ? !0 : !1);
+              if ("left" === e || "right" === e)
+                return xEpisodeJump(firstRow + a, "left" === e ? -10 : 10, total);
+              if ("up" === e && 0 === a) return xEpisodeListExit();
+              if ("down" === e && a === t.length - 1 && hasMore)
+                return changeEpisodePage(1, 0);
+              return !1;
             }),
             (n._activate = function () {
               Xn(a);
             }),
             Ai.appendChild(n));
         })(r[c], c);
+      xEpisodeRanges(r.length, s);
+      xEpisodeArt(t);
       r.length > o &&
         Ai.appendChild(
           e(
             "div",
             "pe-loading",
-            "Capítulos " + (l + 1) + "-" + d + " de " + r.length + " · usa → para ver más"
+            "Capítulos " + (l + 1) + "-" + d + " de " + r.length + (d < r.length ? " · sigue bajando para ver más" : "")
           )
         );
     }
@@ -11867,7 +11939,7 @@
     if (
       i[e] &&
       ((X.browserSeason = e),
-        (X.episodeBrowserPage = 0),
+        (X.episodeBrowserPage = -1),
         (function () {
           if (Ii)
             for (var e = Ii.children, t = 0; t < e.length; t++)
@@ -12154,6 +12226,86 @@
       return String(a.number) === String(b.number);
     return false;
   }
+  /* Tarjeta "Siguiente episodio": solo avisa y ofrece adelantar o cancelar.
+     El cambio automatico lo sigue haciendo Qn() cuando el video termina. */
+  var xNextTarget = null,
+    xNextCancelled = "";
+  function xNextEpisode() {
+    var item = X.playerItem,
+      now = X.playerEpisode,
+      lists = [],
+      seasons,
+      i,
+      j;
+    if (!item || !now || !x(item)) return null;
+    seasons = Vn(item);
+    seasons[X.playerSeasonIndex || 0] &&
+      lists.push(seasons[X.playerSeasonIndex || 0]._episodes);
+    lists.push(item.episodes);
+    for (i = 0; i < lists.length; i++)
+      for (j = 0; lists[i] && j < lists[i].length; j++)
+        if (sameEpisode(lists[i][j], now)) {
+          for (j++; j < lists[i].length; j++)
+            if (!sameEpisode(lists[i][j], now)) return lists[i][j];
+          return null;
+        }
+    return null;
+  }
+  function xNextCardHide() {
+    if (!xNextTarget) return;
+    xNextTarget = null;
+    t("player-next").classList.remove("is-active");
+  }
+  function xNextCardUpdate(at) {
+    var item = X.playerItem,
+      key = xDurationKey(item, X.playerEpisode),
+      end = xRealDurations[key] || 0,
+      left,
+      next;
+    /* Sin un final medido no se anuncia nada: el del portal puede mentir. */
+    if (!end && !br && xe && isFinite(xe.duration)) end = xe.duration;
+    left = end - at;
+    if (left > 60 && xNextCancelled === key) xNextCancelled = "";
+    if (
+      !(end > 60 && at > 60 && left > 0 && left <= 10) ||
+      "player" !== X.screen ||
+      "vod" !== X.playerMode ||
+      zi || ji || Ye || Ht || Ut ||
+      X.episodeBrowserOpen ||
+      xNextCancelled === key ||
+      DialogManager.isOpen() ||
+      !(next = xNextTarget || xNextEpisode())
+    )
+      return xNextCardHide();
+    t("player-next-count").textContent =
+      "Siguiente episodio en " + Math.ceil(left) + " s";
+    if (xNextTarget) return;
+    xNextTarget = next;
+    t("player-next").classList.add("is-active");
+  }
+  function xNextCardPlay() {
+    var next = xNextTarget;
+    xNextCardHide();
+    next && Xn(next);
+  }
+  function xNextCardCancel() {
+    xNextCancelled = xDurationKey(X.playerItem, X.playerEpisode);
+    xNextCardHide();
+  }
+  /* Con la tarjeta visible, OK y BACK son suyas; el resto sigue igual. */
+  function xNextCardKey(code, name) {
+    if (!xNextTarget || "player" !== X.screen) return false;
+    if (13 === code || 32 === code) {
+      xNextCardPlay();
+      return true;
+    }
+    if (461 === code || 27 === code || 8 === code || "Back" === name || "GoBack" === name || "Escape" === name) {
+      dt = lastBackKeyDown = Date.now();
+      xNextCardCancel();
+      return true;
+    }
+    return false;
+  }
   function Qn() {
     var e = X.playerItem;
     if (!e || !x(e) || "player" !== X.screen) return;
@@ -12211,6 +12363,10 @@
           "s). No se avanza para no encadenar capítulos."
       );
       jr("El vídeo se cortó. Probá de nuevo o cambiá de modo.");
+      return;
+    }
+    if (xNextCancelled && xNextCancelled === xDurationKey(e, currentEpisode)) {
+      jr("Fin del episodio");
       return;
     }
     /* Un "ended" duplicado del mismo capítulo no debe dejar la serie trabada.
@@ -12337,29 +12493,6 @@
         t[a].classList.toggle("is-playing", i);
       }
   }
-  function Kn() {
-    var e = "relay" === X.streamMode || "smooth" === X.streamMode;
-    if (Ci) {
-      Ci.classList.toggle("is-selected", e);
-      var t = Ci.querySelector(".psv-check");
-      t && (t.style.display = e ? "block" : "none");
-    }
-    if (wi) {
-      wi.classList.toggle("is-selected", !e);
-      var a = wi.querySelector(".psv-check");
-      a && (a.style.display = e ? "none" : "block");
-    }
-    xUpdateVodModeBadge();
-  }
-  function Yn() {
-    if (Ti)
-      for (var e = Ti.querySelectorAll(".psv-btn"), t = 0; t < e.length; t++) {
-        var a = e[t].getAttribute("data-aspect") === tn;
-        e[t].classList.toggle("is-selected", a);
-        var i = e[t].querySelector(".psv-check");
-        i && (i.style.display = a ? "block" : "none");
-      }
-  }
   /* Ajusta la caja real del <video> al modo "Normal" (contain). Algunos
      televisores no aplican object-fit al plano de vídeo nativo, así que
      además del CSS se dimensiona el elemento con la relación de aspecto real
@@ -12367,13 +12500,20 @@
   function applyAspectBox() {
     if (!xe) return;
     var vw = xe.videoWidth || 0,
-      vh = xe.videoHeight || 0;
-    if ("contain" === tn && vw > 0 && vh > 0) {
+      vh = xe.videoHeight || 0,
+      /* "Completa" agranda la caja: el sobrante queda fuera de la pantalla. */
+      zoom = "cover" === tn && "vod" === X.playerMode;
+    if (("contain" === tn || zoom) && vw > 0 && vh > 0) {
       var W = 1920,
         H = 1080,
-        scale = Math.min(W / vw, H / vh),
-        w = Math.round(vw * scale),
-        h = Math.round(vh * scale);
+        scale = zoom ? Math.max(W / vw, H / vh) : Math.min(W / vw, H / vh),
+        w,
+        h;
+      /* Un archivo 16:9 ya llena la pantalla: sus barras vienen dentro de la
+         imagen. 4/3 tapa tanto las de un 4:3 como las de cine (2.39:1). */
+      if (zoom && Math.abs(vw / vh - W / H) < 0.03) scale *= 4 / 3;
+      w = Math.round(vw * scale);
+      h = Math.round(vh * scale);
       xe.style.width = w + "px";
       xe.style.height = h + "px";
       xe.style.left = Math.round((W - w) / 2) + "px";
@@ -12404,7 +12544,7 @@
       }
     }
     applyAspectBox();
-    Yn();
+    xMenuRefresh();
   }
   function er(e) {
     if ((mi || lr(), mi)) {
@@ -12461,8 +12601,20 @@
           : "player" === X.screen && rt(Ce),
       (fn = null));
   }
+  /* Al redibujar una lista enfocada, el foco sigue en la misma posicion. */
+  function xFocusIndex(box) {
+    for (var i = 0; i < box.children.length; i++)
+      if (box.children[i] === X.focus) return i;
+    return -1;
+  }
+  function xFocusRestore(box, index) {
+    index >= 0 &&
+      box.children.length &&
+      rt(box.children[Math.min(index, box.children.length - 1)]);
+  }
   function ar() {
     if (Pi) {
+      var focused = xFocusIndex(Pi);
       a(Pi);
       var t = un[Ln(bn())];
       t && !$i && (Xi = preferredAudioIndex(t.audio));
@@ -12488,10 +12640,12 @@
             }),
             Pi.appendChild(a));
         })(i[n]);
+      xFocusRestore(Pi, focused);
     }
   }
   function refreshQualityOptions() {
     if (!ZiOptsQuality) return;
+    var focused = xFocusIndex(ZiOptsQuality);
     a(ZiOptsQuality);
     var info = window.__xuperStreamInfo || null,
       mi = un[Ln(bn())],
@@ -12547,6 +12701,7 @@
           }),
           ZiOptsQuality.appendChild(b));
       })(opts[k]);
+    xFocusRestore(ZiOptsQuality, focused);
   }
   function ir() {
     var t = En(un[Ln(bn())]);
@@ -12925,7 +13080,6 @@
     rt(Pe, !0);
   }
   function lr() {
-    if (
       ((Ce = t("player-stage")),
         (we = t("player-infobar")),
         (Me = t("player-vod-infobar")),
@@ -12944,6 +13098,9 @@
         (Ee = t("vod-infobar-title")),
         (Ae = t("vod-time-current")),
         (De = t("vod-time-total")),
+        (xSeekBubble = t("vod-seek-bubble")),
+        (t("player-next-play").onclick = xNextCardPlay),
+        (t("player-next-cancel").onclick = xNextCardCancel),
         (Pe = t("vod-seekbar")),
         (Oe = t("vod-seek-progress")),
         (qe = t("vod-seek-buffered")),
@@ -12978,19 +13135,8 @@
           }
         }),
         (hi = t("player-playsetting-view")),
-        (gi = t("psv-sec-selection")),
-        (yi = t("psv-episodes-row")),
         (_i = t("psv-btn-episodes")),
         (bi = t("psv-btn-config")),
-        (Ci = t("psv-btn-p1")),
-        (wi = t("psv-btn-p2")),
-        (Si = t("psv-sec-audio")),
-        t("psv-sec-quality"),
-        t("psv-quality-row"),
-        t("psv-sec-aspect"),
-        t("psv-sec-player"),
-        (xi = t("psv-btn-feedback")),
-        (Ti = t("psv-aspect-row")),
         (ki = t("player-episodes")),
         (Li = t("pe-title")),
         (Mi = t("pe-sub")),
@@ -12998,34 +13144,7 @@
         (Ei = t("pe-seasons-col")),
         (Ai = t("pe-episodes")),
         (Di = t("pe-season-label")),
-        _i &&
-        (_i._activate = function () {
-          Bn();
-        }),
-        xi &&
-        (xi._activate = function () {
-          Dn();
-        }),
-        bi &&
-        (bi._activate = function () {
-          er();
-        }),
-        Ci &&
-        (Ci._activate = function () {
-          (Tn(bn(), !0), Kn(), Dn(), sr());
-        }),
-        wi &&
-        (wi._activate = function () {
-          (Tn(bn(), !1), Kn(), Dn(), sr());
-        }),
-        Ti)
-    )
-      for (var i = Ti.querySelectorAll(".psv-btn"), n = 0; n < i.length; n++)
-        (function (e) {
-          e._activate = function () {
-            Zn(e.getAttribute("data-aspect"), true);
-          };
-        })(i[n]);
+        hi && xMenuBind());
     if (
       ((mi = t("dialog-playsettings")),
         (Pi = t("dps-audio-options")),
@@ -14332,6 +14451,7 @@
     }
   }
   function zr(skipAbort) {
+    xNextCardHide();
     (Lr(), "vod" === X.playerMode && xe) &&
       sn(
         br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
@@ -14940,7 +15060,7 @@
           ) {
             var e = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
               n = Hr();
-            (vodResumeSeekCheck(), oi(e, n), yn(e), sn(e, n));
+            (vodResumeSeekCheck(), oi(e, n), yn(e), sn(e, n), xNextCardUpdate(e));
           }
         }),
         (xe.onpause = function () {
@@ -14986,7 +15106,7 @@
                 ) {
                   var e = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
                     n = Hr();
-                  (oi(e, n), yn(e), sn(e, n));
+                  (oi(e, n), yn(e), sn(e, n), xNextCardUpdate(e));
                   /* Watchdog de pantalla negra / solo audio:
                      Si el video arranca en Modo Normal, ya lleva >= 3.5 s reproduciéndose (audio suena),
                      pero videoWidth === 0 (el decodificador de video no puede demuxar la pista de imagen),
@@ -16132,13 +16252,12 @@
       we && (we.classList.remove("is-active"), (we.style.display = "none"));
       xUpdateVodModeBadge();
       var u = X.playerItem || l[0];
-      if (Ee)
-        if (x(u) && X.playerEpisode) {
-          var v = X.playerEpisode.title || X.playerEpisode.name,
-            f = X.playerEpisode.number || X.playerEpisode.seriesNumber,
-            h = v || (f ? "Capítulo " + f : "");
-          Ee.textContent = h ? u.title + " - " + h : u.title;
-        } else Ee.textContent = u.title;
+      if (Ee) {
+        var head = xPlayerHeading(u, X.playerEpisode),
+          headSub = document.getElementById("vod-infobar-sub");
+        Ee.textContent = head.title;
+        headSub && (headSub.textContent = head.sub);
+      }
       (Ie &&
         showInfobarPoster(u.poster || u.cover || ""),
         oi(Vr(), Hr()));
