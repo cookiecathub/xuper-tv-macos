@@ -25,6 +25,19 @@ test("proxy live refresh rebases stale segments and updates signing context", ()
   );
 });
 
+test("in-flight segments reuse a session renewed by another request", () => {
+  const run = spawnSync(
+    process.execPath,
+    [path.join(__dirname, "live-stale-sign-scenario.js")],
+    { encoding: "utf8", timeout: 20000 }
+  );
+  assert.equal(
+    run.status,
+    0,
+    "scenario failed:\n" + (run.stderr || "") + (run.stdout || "")
+  );
+});
+
 test("resolveLive wires sign.refresh to a forced portal re-resolve", () => {
   const source = fs.readFileSync(path.join(serviceDir, "index.js"), "utf8");
   const handlers = {};

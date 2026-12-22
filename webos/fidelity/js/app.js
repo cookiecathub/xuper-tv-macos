@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.154";
+  var APP_VERSION = "3.1.155";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -2144,6 +2144,19 @@
       b.length && rt(b[0]);
     }
   }
+  /* Libera las carátulas de las pantallas ocultas: decodificadas ocupan mucha
+     más RAM que el archivo y seguían retenidas durante la reproducción. wt()
+     las recarga desde data-poster-src al volver. Detalle se conserva al entrar
+     al reproductor porque el regreso a esa ficha no pasa por lt(). */
+  function releaseHiddenPosters(screens, visible) {
+    for (var i = 0; i < screens.length; i++) {
+      var id = screens[i].id;
+      if (id === "screen-" + visible) continue;
+      if ("player" === visible && "screen-detail" === id) continue;
+      var imgs = screens[i].querySelectorAll("img[data-poster-src][src]");
+      for (var j = 0; j < imgs.length; j++) imgs[j].removeAttribute("src");
+    }
+  }
   function lt(e) {
     if ("player" !== e && (X.channelsOpen || (Se && Se.classList.contains("is-active")))) {
       ro();
@@ -2171,6 +2184,7 @@
         (pn = []),
         Bi && (Bi.innerHTML = ""));
     }
+    releaseHiddenPosters(a, e);
     wt();
   }
   var dt = 0,
