@@ -1,9 +1,9 @@
 {
-  "version": "3.1.159",
+  "version": "3.1.160",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.159/com.webosflux.xuptertv.fidelity_3.1.159_all.ipk",
-  "sha256": "5f3095891a07086ad7aeb2850392b851f4f99d5c0a46ad22fdd9b22248aed7d5",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.160/com.webosflux.xuptertv.fidelity_3.1.160_all.ipk",
+  "sha256": "ce812e2fd124ae9c7cd824ba959df80709a2d741ec85566cb432a7d2c4b7571b",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -24,9 +24,10 @@
     "3.1.155": "96f644c94b281faf3e19ee9ae194b576c0df81a92f845e3c6f915051672906e4",
     "3.1.157": "f8141f8ec5f5ce6fac1b908f6f7c951a087f2b3afd6680ec3972679912c5e0c1",
     "3.1.158": "bf0caabc5cea4436c4691991b0bfdb0df7c73a08d24d5c89f35ac3a0d6709d5a",
-    "3.1.159": "829c96d04e67b0f0f01390de0adda4b02aeb35da3736a7c0ec4cdd846888233c"
+    "3.1.159": "829c96d04e67b0f0f01390de0adda4b02aeb35da3736a7c0ec4cdd846888233c",
+    "3.1.160": "dacec4e4597937e1aabf3eadc5489205b9dd56032a646c840782503e4d5419c6"
   },
-  "changelog": "v3.1.159: corregida la pantalla en negro al volver a abrir la misma película; Modo Fluido vuelve a continuar donde la dejaste; \"Reproducir\" retoma la película al volver desde su ficha; y el Historial recupera las carátulas que no aparecían, cargando solo las visibles. Además, banners y carátulas grandes se reducen antes de mostrarse para gastar menos memoria, y la app borra el instalador que quedaba ocupando memoria después de actualizar.",
+  "changelog": "v3.1.160: Modo Fluido adelanta y retoma las películas y series mucho más rápido. TV en vivo: los canales aguantan los cortes breves del servidor en lugar de caerse, y la app deja de probar servidores que siempre la rechazaban. El diagnóstico ahora muestra con qué falló cada servidor.",
   "releaseDate": "2026-12-22",
   "releasedAt": "2026-12-22T00:00:00Z"
 }
