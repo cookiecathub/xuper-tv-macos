@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.161";
+  var APP_VERSION = "3.1.163";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -2179,6 +2179,7 @@
     ) {
       var detScreen = t("screen-detail");
       if (detScreen) {
+        detScreen._artRequest = null;
         detScreen.style.backgroundImage = "none";
         detScreen.classList.remove("is-synopsis-open");
       }
@@ -2344,6 +2345,7 @@
                 i && (i.textContent = a ? "Menos" : "Más");
               })();
             if (i) {
+              i._artRequest = null;
               i.style.backgroundImage = "none";
               i.classList.remove("is-synopsis-open");
             }
@@ -3840,6 +3842,31 @@
       if (onGiveUp) onGiveUp();
     });
     return !0;
+  }
+  /* Imagen de la ficha, de la pantalla de carga y de la barra inferior. En TVs
+     viejas el https directo del portal falla seguido: se pide primero al
+     servicio (que ademas la reduce), despues directa y por ultimo por http.
+     Avisa con la direccion que cargo, o "" si ninguna pudo. */
+  function xLoadArt(source, width, done) {
+    var url = xFreshPosterUrl(source || "");
+    if (!/^https?:\/\//i.test(url)) return void done(url);
+    var options = [url];
+    0 === url.indexOf("https://") &&
+      options.push(url.replace("https://", "http://"));
+    var next = function () {
+      var option = options.shift();
+      if (!option) return void done("");
+      var probe = new Image();
+      probe.onload = function () {
+        done(option);
+      };
+      probe.onerror = next;
+      probe.src = option;
+    };
+    P("imageProxy", { url: url, width: width }, function (err, res) {
+      !err && res && !1 !== res.returnValue && res.url && options.unshift(res.url);
+      next();
+    });
   }
   function wirePosterFailover(img, card, goldItem, gold) {
     var giveUp = function () {
@@ -7225,18 +7252,30 @@
 
     var playerBackdropUrl = n.landscape || n.poster || "";
     var detScreen = t("screen-detail");
+    var posterImg = null;
     if (detScreen) {
-      if (playerBackdropUrl) {
+      detScreen.style.backgroundImage = "none";
+      detScreen.style.backgroundColor = "#0a0a0a";
+      var artRequest = (detScreen._artRequest = {});
+      var showDetailArt = function (url) {
+        if (!url || detScreen._artRequest !== artRequest) return;
+        if (posterImg) {
+          posterImg.src = url;
+          posterImg.style.display = "";
+        }
         detScreen.style.backgroundImage =
           'radial-gradient(circle at 75% 25%, rgba(15,15,15,0.45) 0%, rgba(10,10,10,0.92) 65%, #0a0a0a 100%), linear-gradient(180deg, rgba(10,10,10,0.85) 0%, #0a0a0a 100%), url("' +
-          playerBackdropUrl +
+          url.replace(/"/g, "%22") +
           '")';
         detScreen.style.backgroundSize = "cover";
         detScreen.style.backgroundPosition = "center right";
-      } else {
-        detScreen.style.backgroundImage = "none";
-        detScreen.style.backgroundColor = "#0a0a0a";
-      }
+      };
+      playerBackdropUrl &&
+        xLoadArt(playerBackdropUrl, 1280, function (url) {
+          url || !n.poster || n.poster === playerBackdropUrl
+            ? showDetailArt(url)
+            : xLoadArt(n.poster, 1280, showDetailArt);
+        });
     }
 
     var r,
@@ -7335,8 +7374,9 @@
       se.className = "detail-player focusable";
       var imgUrl = playerBackdropUrl || n.poster || "";
       if (imgUrl) {
-        var posterImg = e("img", "detail-player-poster");
-        posterImg.src = imgUrl;
+        posterImg = e("img", "detail-player-poster");
+        /* La pone showDetailArt() cuando la imagen ya cargo. */
+        posterImg.style.display = "none";
         posterImg.alt = n.title || "";
         se.appendChild(posterImg);
       }
@@ -10668,6 +10708,9 @@
   function oi(e, t) {
     if (Ae && De && Oe) {
       Ye && (e = Ze);
+      /* Saltos sin aplicar todavia: se muestra adonde va a caer. */
+      if (!Ye && Ir && "vod" === X.playerMode)
+        e = Math.max(0, Math.min(Hr() || 86400, Vr() + Ir));
       var a = ii(t);
       if (
         (!a &&
@@ -10861,13 +10904,16 @@
         : "en" === i && /^(en|eng|ing)|ingl/.test(a);
   }
   function sn(e, t, a) {
-    var i = X.playerItem;
+    /* El progreso es del capitulo que esta sonando. Al cambiar de capitulo
+       X.playerEpisode ya apunta al nuevo cuando se guarda el viejo, y el nuevo
+       heredaba el final del anterior. */
+    var i = xLoaded().item;
     if (i && i.id && !(e < 3)) {
       var n = Date.now();
       if (a || !(n - an < 15e3)) {
         an = n;
         for (
-          var r = X.playerEpisode,
+          var r = xLoaded().episode,
           o = String(i.id),
           s = [
             {
@@ -11883,11 +11929,30 @@
         }, 600)));
     }
   }
+  /* La barra se redibuja seguido: la imagen se pide una vez por titulo. */
+  function showInfobarPoster(source) {
+    if (Ie._artSource === source) return;
+    Ie._artSource = source;
+    Ie.src = "assets/original/common/bg_placehoder_vertical.png";
+    source &&
+      xLoadArt(source, 480, function (url) {
+        if (Ie._artSource !== source) return;
+        url ? (Ie.src = url) : (Ie._artSource = null);
+      });
+  }
   var loadingBackdropTimer = null;
   function showLoadingBackdrop(e, text) {
     if ((ke || (ke = t("next-episode-loading")), ke)) {
       var a = (e && (e.backdrop || e.landscape || e.poster)) || "";
-      ke.style.backgroundImage = a ? 'url("' + String(a).replace(/"/g, "%22") + '")' : "";
+      var request = (ke._artRequest = {});
+      ke.style.backgroundImage = "";
+      a &&
+        xLoadArt(a, 1280, function (url) {
+          url &&
+            ke._artRequest === request &&
+            (ke.style.backgroundImage =
+              'url("' + url.replace(/"/g, "%22") + '")');
+        });
       var txtEl = ke.querySelector(".next-episode-loading-text");
       if (txtEl) {
         if (text) {
@@ -11900,10 +11965,21 @@
       }
       ke.classList.add("is-active");
       if (loadingBackdropTimer) clearTimeout(loadingBackdropTimer);
-      loadingBackdropTimer = setTimeout(function () {
-        loadingBackdropTimer = null;
-        Gn();
-      }, 3500);
+      var shownAt = Date.now(),
+        check = function () {
+          loadingBackdropTimer = null;
+          /* Sigue hasta que haya video: en Modo Fluido tarda 5-10 s y quedaba
+             la pantalla negra. onplaying la quita apenas arranca. */
+          var waiting =
+            "player" === X.screen &&
+            "vod" === X.playerMode &&
+            !X.streamError &&
+            !vodUserPaused &&
+            !(xe && xe.readyState >= 3) &&
+            Date.now() - shownAt < 2e4;
+          waiting ? (loadingBackdropTimer = setTimeout(check, 500)) : Gn();
+        };
+      loadingBackdropTimer = setTimeout(check, 3500);
     }
   }
   function Gn() {
@@ -11913,7 +11989,9 @@
     }
     (ke || (ke = t("next-episode-loading")),
       ke &&
-      (ke.classList.remove("is-active"), (ke.style.backgroundImage = "")));
+      ((ke._artRequest = null),
+        ke.classList.remove("is-active"),
+        (ke.style.backgroundImage = "")));
   }
   var autoNextKey = "",
     autoNextAt = 0,
@@ -11940,7 +12018,11 @@
       playedCur = Number(xe.currentTime) || 0;
     } catch (e) { }
     var sinceLoad = chapterLoadedAt ? Date.now() - chapterLoadedAt : 6e4;
-    if (sinceLoad < 6e4 && playedCur < 120) {
+    /* Tras saltar cerca del final el capitulo se recarga y termina en segundos:
+       si se llego al final medido, el final es real. */
+    var realEnd = xRealDurations[xDurationKey(X.playerItem, X.playerEpisode)],
+      atRealEnd = realEnd > 0 && playedCur > 0 && Vr() >= realEnd - 15;
+    if (!atRealEnd && sinceLoad < 6e4 && playedCur < 120) {
       console.warn(
         "[vod] auto-avance bloqueado: el capítulo lleva " +
           Math.round(sinceLoad / 1000) +
@@ -12098,11 +12180,13 @@
        archivo entregado; en Modo Fluido se le suma el start=) y solo se usa la
        del portal como respaldo. Un final prematuro reconecta el capítulo una
        vez y, si vuelve a pasar, se detiene: nunca avanza. */
-    var endKnown = 0;
+    var endKnown = 0,
+      endReal = xRealDurations[xDurationKey(e, currentEpisode)] || 0;
     try {
-      if (xe && isFinite(xe.duration) && xe.duration > 0)
+      if (!endReal && xe && isFinite(xe.duration) && xe.duration > 0)
         endKnown = (br ? Cr : 0) + xe.duration;
     } catch (e) { }
+    if (endReal) endKnown = endReal - 10;
     if (!(endKnown > 60)) endKnown = Hr();
     var endPremature =
       cur > 0 && (endKnown > 60 ? cur < endKnown - 5 : cur < 60);
@@ -14088,17 +14172,8 @@
           e = Cr + (xe.currentTime || 0),
           t = Math.max(0, e + Ir);
         Ir = 0;
-        var a = ii(
-          (X.playerItem && X.playerItem.duration) ||
-          (X.playerEpisode && X.playerEpisode.duration) ||
-          0
-        );
-        (!a &&
-          xe &&
-          isFinite(xe.duration) &&
-          xe.duration > 0 &&
-          (a = xe.duration),
-          a > 0 && t > a - 2 && (t = Math.max(0, a - 2)));
+        var a = Hr();
+        (a > 0 && t > a - 2 && (t = Math.max(0, a - 2)));
         /* No se toca Cr antes de Gr(): zr() guarda el progreso real con
            Cr + currentTime. Si se adelantaba Cr aquí, el progreso se guardaba
            duplicado y al reanudar el título podía saltar de posición. */
@@ -14129,10 +14204,11 @@
        salto se resuelve en Rr() reiniciando el relay en la posición destino.
        El aviso se muestra ya para que la TV no parezca congelada. */
     if (br && "vod" === X.playerMode) {
-      var target = Math.max(0, Math.min(Hr() || 86400, Vr() + e));
+      var target = Math.max(0, Math.min(Hr() || 86400, Vr() + Ir + e));
       (jr("Buscando " + ai(target) + "…"), pi());
     }
     ((Ir += e),
+      "vod" === X.playerMode && oi(Vr(), Hr()),
       Er && clearTimeout(Er),
       (Er = setTimeout(Rr, 800)),
       si(e > 0 ? "forward" : "backward"),
@@ -14148,9 +14224,78 @@
       (X.playerEpisode && X.playerEpisode.duration && ii(X.playerEpisode.duration)) ||
       (X.playerItem && X.playerItem.duration && ii(X.playerItem.duration)) ||
       0;
+    var real = xRealDurations[xDurationKey(X.playerItem, X.playerEpisode)];
+    if (real > 0) return real;
     if (br && meta > 0) return meta;
     var e = xe && isFinite(xe.duration) && xe.duration > 0 ? xe.duration : 0;
+    /* En Modo Fluido la TV informa la duracion de lo recibido (a veces 2 s). */
+    if (br) return e > 60 ? Cr + e : 0;
     return meta || e || 0;
+  }
+  /* Duracion medida en el propio archivo, por capitulo o pelicula. */
+  var xRealDurations = {},
+    xDurationAsked = {},
+    vodLoaded = null;
+  function xDurationKey(item, episode) {
+    return String((episode && episode.id) || (item && item.id) || "");
+  }
+  function xMarkLoaded() {
+    vodLoaded = { item: X.playerItem, episode: X.playerEpisode };
+  }
+  function xLoaded() {
+    return vodLoaded || { item: X.playerItem, episode: X.playerEpisode };
+  }
+  function xLoadedDuration() {
+    var on = xLoaded(),
+      real = xRealDurations[xDurationKey(on.item, on.episode)];
+    if (real > 0) return real;
+    if (!br && xe && isFinite(xe.duration) && xe.duration > 0)
+      return xe.duration;
+    return ii(
+      (on.episode && on.episode.duration) || (on.item && on.item.duration) || 0
+    );
+  }
+  /* Pide la duracion real al relay, una vez por titulo. Siempre llama a done
+     (con 0 si no se sabe). */
+  function xMeasureDuration(url, done) {
+    var m = /^(http:\/\/127\.0\.0\.1:8787)\/[st]\/(\w+)\./.exec(url || ""),
+      episode = X.playerEpisode,
+      key = xDurationKey(X.playerItem, episode),
+      over = !1,
+      timer = null,
+      end = function (value) {
+        if (over) return;
+        over = !0;
+        timer && clearTimeout(timer);
+        if (value > 60) {
+          xRealDurations[key] = value;
+          episode && (episode.duration = value);
+        }
+        done(xRealDurations[key] || 0);
+      };
+    if (!m || !key || xRealDurations[key] || xDurationAsked[m[2]])
+      return end(0);
+    xDurationAsked[m[2]] = !0;
+    timer = setTimeout(function () {
+      end(0);
+    }, 7e3);
+    try {
+      var q = new XMLHttpRequest();
+      q.open("GET", m[1] + "/d/" + m[2], !0);
+      q.onload = function () {
+        var value = 0;
+        try {
+          value = Number(JSON.parse(q.responseText).duration) || 0;
+        } catch (e) { }
+        end(value);
+      };
+      q.onerror = function () {
+        end(0);
+      };
+      q.send();
+    } catch (e) {
+      end(0);
+    }
   }
   function Ur(e) {
     if (Ye) {
@@ -14190,15 +14335,10 @@
     (Lr(), "vod" === X.playerMode && xe) &&
       sn(
         br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
-        xe && isFinite(xe.duration) && xe.duration > 0
-          ? xe.duration
-          : ii(
-            (X.playerEpisode && X.playerEpisode.duration) ||
-            (X.playerItem && X.playerItem.duration) ||
-            0
-          ),
+        xLoadedDuration(),
         !0
       );
+    vodLoaded = null;
     ((X.streamError = ""),
       clearLiveStallWatch(),
       Dr(),
@@ -14349,6 +14489,7 @@
       /* Marca del capítulo recién cargado: el auto-avance exige que el
          capítulo realmente haya corrido antes de saltar al siguiente. */
       chapterLoadedAt = Date.now();
+      "vod" === X.playerMode && xMarkLoaded();
       "live" === X.playerMode && resetLiveLatencyGuard();
       var i = /^(http:\/\/127\.0\.0\.1:\d+)/.exec(e);
       if ((i && (mr = i[1]), kr(e))) {
@@ -14755,6 +14896,11 @@
             Lr(),
             Gn(),
             v(),
+            br &&
+            "vod" === X.playerMode &&
+            xMeasureDuration(br, function (known) {
+              known && br && oi(Vr(), Hr());
+            }),
             "live" === X.playerMode && watchLiveStall(20e3));
         }),
         (xe.onended = function () {
@@ -15493,6 +15639,7 @@
           s = Math.floor(Number(X.resumePosition) || 0);
         /* Nunca se adjunta start= con una posición que pertenece a otro capítulo. */
         if (!resumeOwnedBy(X.playerEpisode)) s = 0;
+        var open = function () {
         /* Tampoco se arranca el relay pegado al final: con un start= que cae
            en los últimos segundos (o más allá del final del capítulo) el fMP4
            termina al instante y la app lo interpreta como fin de capítulo,
@@ -15516,6 +15663,13 @@
               ? "normal"
               : "sin url";
         t(o);
+        };
+        /* Sin duracion no se sabe si la posicion guardada es el final. */
+        if (s > 3 && kr(o) && !Hr())
+          return void xMeasureDuration(o, function () {
+            a === yr && open();
+          });
+        open();
       };
       P(i.forceRelay ? "resolveSmooth" : "resolve", i, done);
     }
@@ -15986,11 +16140,8 @@
           Ee.textContent = h ? u.title + " - " + h : u.title;
         } else Ee.textContent = u.title;
       (Ie &&
-        (Ie.src =
-          u.poster ||
-          u.cover ||
-          "assets/original/common/bg_placehoder_vertical.png"),
-        oi(xe ? xe.currentTime : 0, xe ? xe.duration : 0));
+        showInfobarPoster(u.poster || u.cover || ""),
+        oi(Vr(), Hr()));
     }
     for (var m in Xe)
       Xe.hasOwnProperty(m) &&
