@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.150";
+  var APP_VERSION = "3.1.151";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -4823,6 +4823,7 @@
                     parameters: {
                       ipkUrl: Ft.ipkUrl,
                       targetVersion: (Ft && (Ft.latestVersion || Ft.version)) || "",
+                      sha256: (Ft && Ft.sha256) || "",
                       subscribe: !0
                     },
                     subscribe: !0,
@@ -5235,6 +5236,7 @@
         currentVersion: e,
         latestVersion: n,
         ipkUrl: i.ipkUrl || "",
+        sha256: i.sha256 || "",
         changelog: i.changelog || "",
         releaseDate: i.releaseDate || "",
         viaFallback: !0,
