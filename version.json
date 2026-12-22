@@ -1,9 +1,9 @@
 {
-  "version": "3.1.149",
+  "version": "3.1.150",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.149/com.webosflux.xuptertv.fidelity_3.1.149_all.ipk",
-  "sha256": "3c1f6e5c6edcaa94849f0f4dcb50bad6c8aba66fe48ff57e1aa56163f00da9b0",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.150/com.webosflux.xuptertv.fidelity_3.1.150_all.ipk",
+  "sha256": "6b802c9bafe4c137736164a18e39c1a4aef82cc26906dc7698431b614f34fe4b",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -18,8 +18,7 @@
     "3.1.136": "885b4b22da0ede86dbe85325305dedfff005e7057fbe62801fcf73b0f3b826d9",
     "3.1.149": "7e9c670b1f18a056b85dc00fbc2e3cfbdc06b616ff55fcece0b631468d1d7848"
   },
-  "changelog": "v3.1.149: (1) El diagnóstico comprueba las URLs de TV en vivo con GET y Range mínimo y ya no marca HTTP 4xx como OK. (2) El proxy conserva las respuestas de error de manifiestos HLS sin reescribirlas como playlists inválidas.",
-  "releaseDate": "2026-12-21",
-  "releasedAt": "2026-12-21T00:00:00Z"
+  "changelog": "v3.1.150: corrige la detección de versión webOS en TVs LG UP de 2021 cuando sdkVersion devuelve el firmware y el User-Agent no incluye Chrome/79; estas TVs se identifican como webOS 6.0 para seleccionar MPEG-TS en Modo Fluido.",
+  "releaseDate": "2026-12-22",
+  "releasedAt": "2026-12-22T00:00:00Z"
 }
-
