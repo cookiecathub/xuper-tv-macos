@@ -3,7 +3,7 @@
   "name": "XuperTV",
   "minWebos": "1.0.0",
   "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.159/com.webosflux.xuptertv.fidelity_3.1.159_all.ipk",
-  "sha256": "672ea7a17480b1be57cb6f52ecc7342ac4b00e178f78393d208d1cd7af22e004",
+  "sha256": "5f3095891a07086ad7aeb2850392b851f4f99d5c0a46ad22fdd9b22248aed7d5",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
