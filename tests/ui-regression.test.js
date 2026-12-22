@@ -259,9 +259,10 @@ test("gold catalog cards show the title when poster data is missing or fails", (
     },
     i(node) { return node; },
     ba() {},
+    xPosterProxyFallback() { return false; },
   };
   vm.runInNewContext(
-    functionBody(app, "function addGoldPosterFallback(", "/* Señales DirecTV/DSports"),
+    functionBody(app, "function wirePosterFailover(", "/* Señales DirecTV/DSports"),
     context
   );
   const missing = vm.runInNewContext('xt({title:"Missing poster"},0,0,244,360,{gold:true})', context);
@@ -341,6 +342,8 @@ test("catalog merge keeps the first row an item appeared in", () => {
     h: ["featured", "movies"],
     L(items) { captured = items; },
     M() { return []; },
+    xCatalogOrigin: { at: 0, total: 0, moviezone: 0 },
+    Date,
     Object,
     String
   };
@@ -645,7 +648,12 @@ function qnHarness(options) {
 }
 
 function qnSource() {
-  return functionBody(app, 'var autoNextKey = "",', "function Jn(") + "\nQn();";
+  return (
+    functionBody(app, 'var autoNextKey = "",', "function Jn(") +
+    "\n" +
+    functionBody(app, "function Hr(", "function Ur(") +
+    "\nQn();"
+  );
 }
 
 test("episode auto-advance advances on a real end even when the portal duration disagrees", () => {
@@ -681,7 +689,7 @@ test("episode auto-advance reconnects only an end in the first 60 seconds", () =
 
   shortEnd.xe.currentTime = 13;
   vm.runInNewContext("Qn();", shortEnd);
-  assert.equal(shortEnd.next && shortEnd.next.id, "ep2", "the second ending must advance");
+  assert.equal(shortEnd.next, null, "the second premature end must not advance");
   assert.equal(shortEnd.reconnects, 1, "the same episode reconnects at most once");
 });
 

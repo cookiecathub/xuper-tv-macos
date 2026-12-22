@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.149";
+  var APP_VERSION = "3.1.150";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -12502,9 +12502,10 @@
     }
     var i = parseFloat(e);
     i = isNaN(i) ? 0 : i;
-    /* Piso minimo por motor Chromium: si deviceInfo/sdkVersion devolvio un
-       firmware (ej. 3.61 en 50UP7750PSB con Chrome/79), nunca bajar de la
-       version real de webOS correspondiente al navegador del TV. */
+    /* Piso minimo por motor Chromium y por modelo de TV LG:
+       en modelos como 50UP7750PSB / 55UP7760PSB / OLED48A1PSA (webOS 6.0),
+       sdkVersion devuelve el firmware ("3.53" / "3.61") y el UA puede omitir
+       Chrome/79, haciendo que Modo Fluido pida fMP4 (solo audio sin imagen). */
     try {
       var ua2 = String((navigator && navigator.userAgent) || "");
       var cm2 = /Chrome\/(\d+)/i.exec(ua2);
@@ -12512,6 +12513,19 @@
       if (cmMaj2 >= 87 && i < 7) i = 7;
       else if (cmMaj2 >= 79 && i < 6) i = 6;
       else if (cmMaj2 >= 68 && i < 4) i = 4;
+    } catch (ex) {}
+    try {
+      var mdl = String((panelInfo() && panelInfo().modelName) || "").toUpperCase();
+      if (mdl) {
+        if (/^\d{2}UA|OLED\d{2}[ABCGZ]5/i.test(mdl) && i < 10) i = 10;
+        else if (/^\d{2}UT|OLED\d{2}[ABCGZ]4/i.test(mdl) && i < 9) i = 9;
+        else if (/^\d{2}UR|OLED\d{2}[ABCGZ]3/i.test(mdl) && i < 8) i = 8;
+        else if (/^\d{2}UQ|OLED\d{2}[ABCGZ]2/i.test(mdl) && i < 7) i = 7;
+        else if (/^\d{2}UP|OLED\d{2}[ABCGZ]1/i.test(mdl) && i < 6) i = 6;
+        else if (/^\d{2}(UN|LN)|OLED\d{2}(CX|BX|GX|WX|RX|ZX)/i.test(mdl) && i < 5) i = 5;
+        else if (/(NANO|QNED)/i.test(mdl) && i < 5) i = 5;
+        else if (/^\d{2}(UK|SK|LK|UM|SM|LM)|OLED\d{2}[BCEGW][89]/i.test(mdl) && i < 4) i = 4;
+      }
     } catch (ex) {}
     return (Tr = i);
   }
