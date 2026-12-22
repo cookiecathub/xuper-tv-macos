@@ -5,6 +5,7 @@ var http = require("http"),
   urlmod = require("url"),
   spawn = require("child_process").spawn,
   dnsx = require("./dnsx"),
+  tsSeek = require("./ts-seek"),
   FFMPEG_SRC = __dirname + "/ffmpeg",
   FFMPEG = FFMPEG_SRC,
   FFMPEG_TMP = "/tmp/xuper-ffmpeg",
@@ -19,6 +20,9 @@ var http = require("http"),
      que la app volviera a Modo Normal: ahora el peor caso queda acotado y el
      espectador ve vídeo (Normal) en segundos. */
   START_BUDGET_MS = 28e3,
+  /* Limite para ubicar el minuto antes de lanzar ffmpeg; pasado ese tiempo se
+     usa la busqueda propia de ffmpeg. */
+  LOCATE_BUDGET_MS = 6e3,
   startDeadline = 0,
   /* Últimas líneas del relay (solo diagnóstico). Se muestran en
      Diagnóstico → Modo Fluido para saber por qué no arrancó el vídeo. */
@@ -195,6 +199,8 @@ function register(e, t) {
       url: e.url,
       headers: e.headers || {},
       proxyUrl: t.proxyUrl || "",
+      duration: Number(e.duration) || 0,
+      seekCache: {},
       audio: t.audio || 0,
       hevc: !!t.hevc,
       container: o,
@@ -219,15 +225,16 @@ function buildArgs(e, t, r, o, n) {
     u = [
       "-hide_banner",
       "-loglevel",
-      "warning",
+      /* Los cuadros previos al primer cuadro clave generan avisos sin valor. */
+      o.at && o.at.deep ? "fatal" : "warning",
       "-nostdin",
       /* Sondear 1 MB retrasaba el primer fragmento varios segundos en un CDN
          lento: el espectador veía "Conectando" y el relay se rendía. Con
          ~384 KB basta para detectar vídeo/audio de una señal ya conocida. */
       "-probesize",
-      "1024K",
+      o.at && o.at.deep ? "24M" : "1024K",
       "-analyzeduration",
-      "1000000",
+      o.at && o.at.deep ? "15000000" : "1000000",
     ];
   return (
     /^https?:\/\//i.test(c) &&
@@ -239,8 +246,13 @@ function buildArgs(e, t, r, o, n) {
       /^https:/i.test(c) && u.push("-tls_verify", "0"),
       i.ua && u.push("-user_agent", i.ua),
       i.rest && u.push("-headers", i.rest)),
-    t > 0 && u.push("-ss", String(t)),
+    /* Con el byte ya ubicado ffmpeg abre una sola conexion. El -ss de salida
+       recorta hasta el segundo exacto para no desfasar los subtitulos. */
+    o.at
+      ? u.push("-seekable", "0", "-offset", String(o.at.offset))
+      : t > 0 && u.push("-ss", String(t)),
     u.push("-i", c, "-map", "0:v:0"),
+    o.at && o.at.skip > 0 && u.push("-ss", String(o.at.skip)),
     o.aac
       ? u.push(
           "-map",
@@ -278,6 +290,43 @@ function buildArgs(e, t, r, o, n) {
         ),
     u
   );
+}
+/* Ubica el byte del minuto pedido, solo en el primer plan y via proxy. Llama
+   siempre a next(), salvo que el espectador ya haya pedido otra cosa. */
+function locateStart(session, plan, first, start, res, next) {
+  if (!first || !(start > 0) || !plan.viaProxy || !session.proxyUrl)
+    return next(null);
+  var began = Date.now(),
+    job = { ff: null },
+    cancel = tsSeek.locateUrl(
+      session.proxyUrl,
+      start,
+      session.duration,
+      session.seekCache,
+      LOCATE_BUDGET_MS,
+      function (err, at) {
+        res.removeListener("close", stop);
+        current === job && (current = null);
+        log(
+          err
+            ? "minuto no ubicado (" + err.message + "); busca ffmpeg"
+            : "minuto ubicado en " + (Date.now() - began) + " ms con " + at.reads + " lecturas"
+        );
+        next(err ? null : at);
+      }
+    ),
+    stop = function () {
+      cancel();
+      res.removeListener("close", stop);
+      if (res.finished) return;
+      try {
+        res.writeHead(502, { "Access-Control-Allow-Origin": "*" });
+        res.end();
+      } catch (e) {}
+    };
+  job.ff = { kill: stop };
+  current = job;
+  res.on("close", stop);
 }
 function resolveForFfmpeg(e, t) {
   var r = urlmod.parse(e.url || "");
@@ -423,6 +472,8 @@ var server = http.createServer(function (e, t) {
         );
       ensureExecutable(function (i, u) {
         if (i)
+          locateStart(n, o, 0 === r, c, t, function (at) {
+          o.at = at;
           resolveForFfmpeg(
             o.viaProxy && n.proxyUrl
               ? { url: n.proxyUrl, headers: {}, audio: n.audio, hevc: n.hevc }
@@ -535,6 +586,7 @@ var server = http.createServer(function (e, t) {
               }
             }
           );
+          });
         else if (
           (log("no se puede ejecutar ffmpeg en esta TV:", u), !t.finished)
         )
