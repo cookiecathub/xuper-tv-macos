@@ -598,6 +598,20 @@ function hlsChildUrl(e, t, r) {
     ? baseUrl() + "/hls/" + e + "/" + base64Url(urlmod.resolve(t, r))
     : r;
 }
+function rebaseHlsChild(e, t, r) {
+  var a = urlmod.parse(e || ""),
+    i = urlmod.parse(t || ""),
+    n = urlmod.parse(r || "");
+  if (
+    !a.protocol ||
+    !i.protocol ||
+    !n.protocol ||
+    a.protocol !== i.protocol ||
+    a.host !== i.host
+  )
+    return e;
+  return n.protocol + "//" + n.host + (a.pathname || "/") + (a.search || "");
+}
 function noteHls(lines, is247, outText) {
   var segs = 0,
     type = "LIVE",
@@ -947,6 +961,8 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               "function" == typeof r.sign.refresh &&
               !refreshTried
             ) {
+              var manifestBeforeRefresh =
+                r.hlsState && tokens[n] ? tokens[n].url : "";
               409 === o.statusCode && stats.re409++;
               console.log(
                 "[proxy] CDN respondió " +
@@ -960,6 +976,12 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                 if (r !== entry && entry) {
                   r.headers = entry.headers;
                   r.sign = entry.sign;
+                  if (fresh && fresh.url && manifestBeforeRefresh)
+                    r.url = rebaseHlsChild(
+                      r.url,
+                      manifestBeforeRefresh,
+                      fresh.url
+                    );
                 }
                 return forward(
                   e,
