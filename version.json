@@ -1,9 +1,9 @@
 {
-  "version": "3.1.151",
+  "version": "3.1.152",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.151/com.webosflux.xuptertv.fidelity_3.1.151_all.ipk",
-  "sha256": "e5b24a4eb1ab5aae7d4903d0f455cf5ba84ad79cff9ae2783156a7166a22c8df",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.152/com.webosflux.xuptertv.fidelity_3.1.152_all.ipk",
+  "sha256": "9b0d460679e4060884fd95446e4e14191052f6a17ba85f0f9f4c639b2a56d592",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -17,9 +17,10 @@
     "3.1.135": "e9905a26e71d3bce3ace86d8228b149ab29a2a0fb9b8bf314b2b73b52a638d9f",
     "3.1.136": "885b4b22da0ede86dbe85325305dedfff005e7057fbe62801fcf73b0f3b826d9",
     "3.1.149": "7e9c670b1f18a056b85dc00fbc2e3cfbdc06b616ff55fcece0b631468d1d7848",
-    "3.1.151": "4a05e7de5e79489add7fbc8afecffdfad458497fba65716bdb6b854d04358913"
+    "3.1.151": "4a05e7de5e79489add7fbc8afecffdfad458497fba65716bdb6b854d04358913",
+    "3.1.152": "5c8ee523ccf052a946a182b8fcddd7e20dd9f3c6addd8c167557183e2010911e"
   },
-  "changelog": "v3.1.151: la actualización OTA verifica el SHA-256 del IPK descargado antes de instalarlo. Conserva la verificación incluso tras redirecciones y elimina descargas alteradas para proteger las TVs LG.",
+  "changelog": "v3.1.152: el catálogo del portal ahora normaliza títulos que llegan solo con vodId, para que Películas y Series no queden vacías cuando el portal omite id.",
   "releaseDate": "2026-12-22",
   "releasedAt": "2026-12-22T00:00:00Z"
 }
