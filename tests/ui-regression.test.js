@@ -953,3 +953,46 @@ test("id-less episodes resume only when their number matches the saved entry", (
     "an id-less episode resumes when its number matches the saved entry"
   );
 });
+
+function posterMemoryHarness() {
+  const poster = () => ({
+    attributes: { src: "http://img/p.jpg", "data-poster-src": "http://img/p.jpg" },
+    removeAttribute(name) { delete this.attributes[name]; },
+  });
+  const screens = ["home", "detail", "search", "section", "player"].map((name) => {
+    const node = fakeElement();
+    node.id = "screen-" + name;
+    node.poster = poster();
+    node.querySelectorAll = (selector) => {
+      // Static UI images have no data-poster-src and must never be selected.
+      assert.equal(selector, "img[data-poster-src][src]");
+      return "src" in node.poster.attributes ? [node.poster] : [];
+    };
+    return node;
+  });
+  const context = {
+    X: { screen: "home" }, Se: null, ji: null, zi: null, Yi: 0, pn: [], Bi: null,
+    zr() {}, reloads: 0,
+    wt() { context.reloads++; },
+    t: (id) => screens.find((node) => node.id === id) || null,
+    document: { querySelectorAll: () => screens },
+  };
+  vm.runInNewContext(functionBody(app, "function releaseHiddenPosters(", "var dt = 0"), context);
+  const loaded = () => screens.filter((n) => "src" in n.poster.attributes).map((n) => n.id.slice(7));
+  return { context, screens, loaded };
+}
+
+test("changing screen releases posters held by hidden screens", () => {
+  const { context, screens, loaded } = posterMemoryHarness();
+  vm.runInNewContext('lt("detail")', context);
+  assert.deepEqual(loaded(), ["detail"]);
+  assert.equal(context.X.screen, "detail");
+  assert.equal(screens[0].poster.attributes["data-poster-src"], "http://img/p.jpg");
+  assert.equal(context.reloads, 1, "the visible screen must still schedule its poster load");
+});
+
+test("entering the player keeps only the detail posters, which return without lt()", () => {
+  const { context, loaded } = posterMemoryHarness();
+  vm.runInNewContext('lt("player")', context);
+  assert.deepEqual(loaded(), ["detail", "player"]);
+});
