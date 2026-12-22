@@ -125,10 +125,12 @@ function refreshLiveToken(r, n, cb) {
     entry._refreshWaiters = null;
     if (!err && fresh) {
       if (fresh.url) {
+        rememberStaleOrigin(entry, entry.url, fresh.url);
         entry.url = fresh.url;
         entry.resolvedIp = "";
       }
       if (fresh.headers) entry.headers = fresh.headers;
+      if (fresh.sign) entry.sign = fresh.sign;
       if (fresh.backupUrls) {
         var nb = normalizeBackups(fresh.backupUrls);
         if (entry.url && nb.length) {
@@ -598,19 +600,42 @@ function hlsChildUrl(e, t, r) {
     ? baseUrl() + "/hls/" + e + "/" + base64Url(urlmod.resolve(t, r))
     : r;
 }
-function rebaseHlsChild(e, t, r) {
+function manifestOrigin(u) {
+  var p = urlmod.parse(u || "");
+  return p.protocol && p.host ? p.protocol + "//" + p.host : "";
+}
+function rememberStaleOrigin(entry, oldUrl, newUrl) {
+  if (!entry || !oldUrl || !newUrl) return;
+  var from = manifestOrigin(oldUrl),
+    to = manifestOrigin(newUrl);
+  if (!from || !to || from === to) return;
+  entry._hlsStaleOrigins || (entry._hlsStaleOrigins = []);
+  var list = entry._hlsStaleOrigins,
+    i;
+  for (i = 0; i < list.length; i++) if (list[i] === from) return;
+  list.push(from);
+  while (list.length > 6) list.shift();
+}
+/* Un segmento pedido con el manifiesto anterior conserva el origen viejo.
+   Solo se reescribe el origen si coincide con un origen que este token ya
+   dejó atrás (renovación de token o rotación de CDN), para no alterar URLs
+   ajenas ni recortar su ruta/query. */
+function rebaseHlsChild(e, staleOrigins, freshUrl) {
   var a = urlmod.parse(e || ""),
-    i = urlmod.parse(t || ""),
-    n = urlmod.parse(r || "");
-  if (
-    !a.protocol ||
-    !i.protocol ||
-    !n.protocol ||
-    a.protocol !== i.protocol ||
-    a.host !== i.host
-  )
-    return e;
-  return n.protocol + "//" + n.host + (a.pathname || "/") + (a.search || "");
+    n = urlmod.parse(freshUrl || ""),
+    childOrigin = manifestOrigin(e),
+    freshOrigin = manifestOrigin(freshUrl);
+  if (!childOrigin || !freshOrigin || childOrigin === freshOrigin) return e;
+  var allowed = !1;
+  if (staleOrigins && staleOrigins.length) {
+    for (var i = 0; i < staleOrigins.length; i++)
+      if (staleOrigins[i] === childOrigin) {
+        allowed = !0;
+        break;
+      }
+  }
+  if (!allowed) return e;
+  return freshOrigin + (a.pathname || "/") + (a.search || "");
 }
 function noteHls(lines, is247, outText) {
   var segs = 0,
@@ -961,8 +986,6 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               "function" == typeof r.sign.refresh &&
               !refreshTried
             ) {
-              var manifestBeforeRefresh =
-                r.hlsState && tokens[n] ? tokens[n].url : "";
               409 === o.statusCode && stats.re409++;
               console.log(
                 "[proxy] CDN respondió " +
@@ -976,10 +999,10 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                 if (r !== entry && entry) {
                   r.headers = entry.headers;
                   r.sign = entry.sign;
-                  if (fresh && fresh.url && manifestBeforeRefresh)
+                  if (fresh && fresh.url)
                     r.url = rebaseHlsChild(
                       r.url,
-                      manifestBeforeRefresh,
+                      entry._hlsStaleOrigins,
                       fresh.url
                     );
                 }
@@ -1033,6 +1056,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                    caído en cada refresco de manifiesto cada 5 s (que vaciaba el
                    buffer y causaba lag). */
                 if (tokens[n] && tokens[n].isLive) {
+                  rememberStaleOrigin(tokens[n], tokens[n].url, bUrl);
                   tokens[n].url = bUrl;
                   bItem && bItem.headers && (tokens[n].headers = bItem.headers);
                   tokens[n].resolvedIp = "";
