@@ -589,6 +589,34 @@ function startHttpApi() {
       }
 
       var resolveMagis = function (targetCode) {
+        /* Firma de vivo con renovación real: si el CDN sigue en 409 tras
+           re-firmar, proxy.js llama a sign.refresh y aquí se pide una sesión
+           nueva al portal (force=true) con URL, cabeceras y firma frescas. */
+        var buildLiveSign = function (signCtx, refreshFn) {
+          if (!signCtx) return null;
+          return {
+            headers: function (u, now) {
+              return magis.liveSignHeaders(signCtx, u, now);
+            },
+            refresh: refreshFn,
+          };
+        };
+        var refreshLive = function (cb) {
+          magis.resolveLive(
+            targetCode,
+            function (err, fresh) {
+              if (err || !fresh || !fresh.url)
+                return cb(err || new Error("el portal no devolvió URL fresca"));
+              cb(null, {
+                url: fresh.url,
+                headers: fresh.headers || {},
+                backupUrls: fresh.backupUrls || [],
+                sign: buildLiveSign(fresh.sign, refreshLive),
+              });
+            },
+            true
+          );
+        };
         magis.resolveLive(
           targetCode,
           function (r2, a2) {
@@ -600,13 +628,7 @@ function startHttpApi() {
                 if (r4) return fail(e, r4);
                 var chName = String((a2 && a2.name) || (r && r.name) || "");
                 var is247 = /24[\s\/-]?7/i.test(chName);
-                var liveSign = a2.sign
-                  ? {
-                      headers: function (u, now) {
-                        return magis.liveSignHeaders(a2.sign, u, now);
-                      },
-                    }
-                  : null;
+                var liveSign = buildLiveSign(a2.sign, refreshLive);
                 var s4 = proxy.add(
                   a2.url,
                   a2.headers,
