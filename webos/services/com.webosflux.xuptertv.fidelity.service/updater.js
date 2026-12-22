@@ -54,6 +54,26 @@ function compareSemVer(e, t) {
   }
   return 0;
 }
+/* webOS cierra el servicio al reemplazarlo y applyUpdate() no llega a borrar el
+   IPK: 23 MB que quedan en /tmp, que es memoria RAM. Solo se borran los de una
+   version ya instalada, nunca uno mas nuevo que podria estar instalandose. */
+function removeOldInstallers(current, dir) {
+  var names;
+  try {
+    names = fs.readdirSync(dir);
+  } catch (e) {
+    return;
+  }
+  names.forEach(function (name) {
+    var m = /^com\.webosflux\.xuptertv\.fidelity_(\d+(?:\.\d+)+)_all\.ipk$/.exec(
+      name
+    );
+    if (!m || compareSemVer(m[1], current) > 0) return;
+    try {
+      fs.unlinkSync(path.join(dir, name));
+    } catch (e) {}
+  });
+}
 function expectedVersionFromUrl(e) {
   var s = String(e || "");
   var t = /fidelity_([^_/?]+)_all\.ipk(?:[?#]|$)/i.exec(s);
@@ -466,6 +486,7 @@ module.exports = {
   init: setLunaService,
   checkUpdate: checkUpdate,
   applyUpdate: applyUpdate,
+  removeOldInstallers: removeOldInstallers,
   compareSemVer: compareSemVer,
   downloadFile: downloadFile,
   sha256Matches: sha256Matches,

@@ -42,6 +42,12 @@ try {
     httpMod.globalAgent && (httpMod.globalAgent.maxSockets = 32));
 } catch (e) {}
 var service = new Service(pkg.name);
+/* Diferido para que el servicio responda primero a Luna. */
+updater &&
+  updater.removeOldInstallers &&
+  setTimeout(function () {
+    updater.removeOldInstallers(pkg.version, "/tmp");
+  }, 15e3).unref();
 (updater && updater.init && updater.init(service),
   devmode && devmode.init && devmode.init(),
   process.on("uncaughtException", function (e) {
@@ -534,7 +540,14 @@ function startHttpApi() {
     if (!needModule(e, proxy, "./proxy")) return;
     proxy.start(function (r) {
       if (r) return fail(e, r);
-      respond(e, null, { url: proxy.baseUrl() + "/img/" + proxy.base64Url(u) });
+      var w = Math.floor(Number(a.width) || 0);
+      respond(e, null, {
+        url:
+          proxy.baseUrl() +
+          "/img/" +
+          proxy.base64Url(u) +
+          (w > 0 ? "?w=" + w : ""),
+      });
     });
   }),
   service.register("liveChannels", function (e) {

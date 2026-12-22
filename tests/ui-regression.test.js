@@ -260,6 +260,8 @@ test("gold catalog cards show the title when poster data is missing or fails", (
     i(node) { return node; },
     ba() {},
     xPosterProxyFallback() { return false; },
+    xFreshPosterUrl(url) { return url; },
+    xImgSmall: {},
   };
   vm.runInNewContext(
     functionBody(app, "function wirePosterFailover(", "/* Señales DirecTV/DSports"),
