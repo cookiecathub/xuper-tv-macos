@@ -1,9 +1,9 @@
 {
-  "version": "3.1.160",
+  "version": "3.1.161",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.160/com.webosflux.xuptertv.fidelity_3.1.160_all.ipk",
-  "sha256": "473d0cba6c613d028890ea8864b9325e81234d00c5a155e955fe97dbb37b79b3",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.161/com.webosflux.xuptertv.fidelity_3.1.161_all.ipk",
+  "sha256": "ebd00fab42cf8c37048a68b909f39616c60e58dc786a19b909f34cebed66a1e4",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -25,9 +25,10 @@
     "3.1.157": "f8141f8ec5f5ce6fac1b908f6f7c951a087f2b3afd6680ec3972679912c5e0c1",
     "3.1.158": "bf0caabc5cea4436c4691991b0bfdb0df7c73a08d24d5c89f35ac3a0d6709d5a",
     "3.1.159": "829c96d04e67b0f0f01390de0adda4b02aeb35da3736a7c0ec4cdd846888233c",
-    "3.1.160": "dacec4e4597937e1aabf3eadc5489205b9dd56032a646c840782503e4d5419c6"
+    "3.1.160": "dacec4e4597937e1aabf3eadc5489205b9dd56032a646c840782503e4d5419c6",
+    "3.1.161": "69e6a24ad160c8b0c1feeb4915a3b9cda97f0067ad9805d9ff580a0908632e5a"
   },
-  "changelog": "v3.1.160: Modo Fluido adelanta y retoma las películas y series mucho más rápido. TV en vivo: los canales aguantan los cortes breves del servidor en lugar de caerse, y la app deja de probar servidores que siempre la rechazaban. El diagnóstico ahora muestra con qué falló cada servidor.",
+  "changelog": "v3.1.161: los canales en vivo cuya señal pierde un tramo de video ya no se quedan congelados: la app saltea el pedazo dañado y sigue reproduciendo.",
   "releaseDate": "2026-12-22",
   "releasedAt": "2026-12-22T00:00:00Z"
 }
