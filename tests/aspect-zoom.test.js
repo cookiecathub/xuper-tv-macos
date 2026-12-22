@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const source = fs.readFileSync(path.join(__dirname, '../webos/fidelity/js/app.js'), 'utf8').replace(/\r\n/g, '\n');
 const start = source.indexOf('  function applyAspectBox() {');
-const code = source.slice(start, source.indexOf('  function Zn(e, persist) {', start));
+const code = source.slice(start, source.indexOf('  function Zn(e) {', start));
 
 function box(mode, width, height, playerMode) {
   const context = { tn: mode, X: { playerMode }, xe: { videoWidth: width, videoHeight: height, style: {} } };

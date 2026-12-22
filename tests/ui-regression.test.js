@@ -614,7 +614,7 @@ test("viewport scale and 720p typography compensation cover HD modes", () => {
   assert.equal(Math.round(24 * scaleFor(1280, 720, "auto") * 100) / 100, 16);
 });
 
-test("aspect mode keeps the real video ratio and persists the choice", () => {
+test("aspect mode keeps the real video ratio", () => {
   assert.match(app, /screen:\s*1,/, "the default screen mode must be Normal (contain)");
   assert.match(app, /xuper_aspect_contain_v1/, "stored cover mode needs a one-time migration to contain");
 
@@ -638,7 +638,7 @@ test("aspect mode keeps the real video ratio and persists the choice", () => {
   vm.runInNewContext(
     functionBody(app, "function applyAspectBox()", "function Zn(") +
       "\n" +
-      functionBody(app, "function Zn(e, persist)", "function er(e)"),
+      functionBody(app, "function Zn(e)", "function er(e)"),
     context,
   );
 
@@ -653,8 +653,7 @@ test("aspect mode keeps the real video ratio and persists the choice", () => {
   vm.runInNewContext('tn = "cover"; applyAspectBox()', context);
   assert.deepEqual(context.xe.style, { width: "", height: "", left: "", top: "" });
 
-  vm.runInNewContext('Zn("4-3", true)', context);
-  assert.equal(context.X.playback.screen, 3);
+  vm.runInNewContext('Zn("4-3")', context);
   assert.ok(context.xe.classList.names.has("aspect-4-3"));
 });
 

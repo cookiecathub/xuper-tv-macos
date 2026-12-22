@@ -522,6 +522,10 @@ function runLayers(e, r) {
     parallel(t, function (e) {
       for (var t = {}, o = 0; o < n.length; o++)
         t[n[o]] = e[o] || { ok: !1, timeout: !0, error: "sin-resultado" };
+      /* v8/active solo acepta POST: un 405 a esta prueba (GET) es la respuesta
+         normal de un portal vivo, no un error. */
+      if (t.portal && 405 === t.portal.status)
+        t.portal = { ok: !0, ms: t.portal.ms };
       r(null, t);
     }));
 }

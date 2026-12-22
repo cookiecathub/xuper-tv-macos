@@ -4,7 +4,8 @@ var fs = require("fs"),
   https = require("https"),
   urlmod = require("url"),
   crypto = require("crypto"),
-  querystring = require("querystring");
+  querystring = require("querystring"),
+  dnsx = require("./dnsx");
 
 var DEVMODE_FILE = "/var/luna/preferences/devmode_enabled";
 var API_BASE = "https://lg.pirate.vodka";
@@ -50,11 +51,17 @@ var postForm = function (path, dataObj, cb) {
   var finish = function (err, code, res) {
     if (finished) return;
     finished = true;
+    /* Las versiones nuevas de Node informan el fallo de conexión con message
+       vacío y el motivo solo en code. */
+    if (err && !err.message)
+      err = new Error(err.code || "sin conexión con el servidor");
     cb(err, code, res);
   };
 
   var pu = urlmod.parse(fullUrl);
   var opts = {
+    protocol: "https:",
+    preferDoh: true,
     hostname: pu.hostname,
     port: pu.port || 443,
     path: pu.path || "/",
@@ -70,43 +77,51 @@ var postForm = function (path, dataObj, cb) {
     rejectUnauthorized: false
   };
 
-  try {
-    req = https.request(opts, function (res) {
-      var chunks = [];
-      res.on("data", function (c) {
-        chunks.push(c);
-      });
-      res.on("error", function (e) {
-        finish(e);
-      });
-      res.on("end", function () {
-        var body = Buffer.concat(chunks).toString("utf8");
-        var parsed = null;
-        try {
-          parsed = JSON.parse(body);
-        } catch (pe) {
-          return finish(new Error("Respuesta no JSON del servidor de renovación (HTTP " + res.statusCode + ")"));
-        }
-        finish(null, res.statusCode, parsed);
-      });
-    });
-  } catch (err) {
-    return finish(err);
-  }
-
-  req.on("error", function (e) {
-    finish(e);
-  });
-
-  req.setTimeout(12000, function () {
+  var send = function (target) {
     try {
-      req.abort();
-    } catch (e) {}
-    finish(new Error("Timeout en servidor de renovación"));
-  });
+      req = https.request(target, function (res) {
+        var chunks = [];
+        res.on("data", function (c) {
+          chunks.push(c);
+        });
+        res.on("error", function (e) {
+          finish(e);
+        });
+        res.on("end", function () {
+          var body = Buffer.concat(chunks).toString("utf8");
+          var parsed = null;
+          try {
+            parsed = JSON.parse(body);
+          } catch (pe) {
+            return finish(new Error("Respuesta no JSON del servidor de renovación (HTTP " + res.statusCode + ")"));
+          }
+          finish(null, res.statusCode, parsed);
+        });
+      });
+    } catch (err) {
+      return finish(err);
+    }
 
-  req.write(data);
-  req.end();
+    req.on("error", function (e) {
+      finish(e);
+    });
+
+    req.setTimeout(12000, function () {
+      try {
+        req.abort();
+      } catch (e) {}
+      finish(new Error("Timeout en servidor de renovación"));
+    });
+
+    req.write(data);
+    req.end();
+  };
+
+  /* Igual que el resto de la app: el DNS del operador puede no resolver o
+     desviar este servidor. Si el DNS seguro falla, se usa el del sistema. */
+  dnsx.prepare(opts, function (err, prepared) {
+    send(err || !prepared ? opts : prepared);
+  });
 };
 
 var readDevToken = function () {
