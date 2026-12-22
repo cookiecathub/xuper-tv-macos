@@ -1,9 +1,9 @@
 {
-  "version": "3.1.155",
+  "version": "3.1.157",
   "name": "XuperTV",
   "minWebos": "1.0.0",
-  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.155/com.webosflux.xuptertv.fidelity_3.1.155_all.ipk",
-  "sha256": "95d5195c4674cffca266827c5e7b39efef0012467db216b6afb9108e2c05293d",
+  "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.157/com.webosflux.xuptertv.fidelity_3.1.157_all.ipk",
+  "sha256": "65e277961687f05e09b8454760478879fe5a452b11404ad72f1cdde8ae2c93e5",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -21,9 +21,10 @@
     "3.1.152": "5c8ee523ccf052a946a182b8fcddd7e20dd9f3c6addd8c167557183e2010911e",
     "3.1.153": "e9fc1c7eed1c2767f159944aa7ef7207b9cd10130e06e51dfd859242b3804fa3",
     "3.1.154": "5d20b0ef28eaaa98f3d71c0edea001d89d491c90ebbc82d3b689575a2c4e480c",
-    "3.1.155": "96f644c94b281faf3e19ee9ae194b576c0df81a92f845e3c6f915051672906e4"
+    "3.1.155": "96f644c94b281faf3e19ee9ae194b576c0df81a92f845e3c6f915051672906e4",
+    "3.1.157": "f8141f8ec5f5ce6fac1b908f6f7c951a087f2b3afd6680ec3972679912c5e0c1"
   },
-  "changelog": "v3.1.155: TV en vivo más estable: corrige renovaciones de sesión repetidas ante errores 409 y segmentos que seguían conectando al servidor anterior. Evita que la app pierda los DNS seguros (DoH) y caiga al DNS del operador. Libera memoria de las carátulas al cambiar de pantalla.",
+  "changelog": "v3.1.157: el reporte de soporte ahora explica los errores 409 de TV en vivo (tipo de sesión, renovaciones, servidor que rechaza y desfase del reloj), sin mostrar credenciales ni enlaces. Si configuraste una sesión propia, la app ya no la reemplaza. Esta versión ayuda a diagnosticar el 409; todavía no lo corrige.",
   "releaseDate": "2026-12-22",
   "releasedAt": "2026-12-22T00:00:00Z"
 }

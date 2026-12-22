@@ -58,6 +58,10 @@ var http = require("http"),
        un congelamiento viene de un segmento que no llegó o llegó tarde.
        No altera la entrega ni el manifiesto. */
     seg: [],
+    /* Ultimos rechazos 403/409/451 en vivo y resultado de las renovaciones.
+       Sin URLs, credenciales ni huellas. */
+    auth: [],
+    live: { kind: "", renewOk: 0, renewFail: 0, sameSession: 0, sameToken: 0 },
   };
 
 function destroyConnection(e) {
@@ -105,6 +109,51 @@ function noteClock(e, host) {
     host && (clockByHost[String(host).toLowerCase()] = skew);
   }
 }
+function liveSkewFor(host) {
+  return Object.prototype.hasOwnProperty.call(clockByHost, host)
+    ? clockByHost[host]
+    : clockSkewMs;
+}
+function noteAuthReject(r, res, host, step, sentAt, skew) {
+  var date = Date.parse((res.headers && res.headers.date) || ""),
+    rec = {
+      at: Date.now(),
+      k: /\.m3u8(?:$|\?)/i.test(String(r.url || "")) ? "m3u8" : "ts",
+      host: String(host || "").slice(0, 60),
+      code: res.statusCode || 0,
+      step: step,
+      /* Segundos que la firma iba adelantada al reloj del CDN. */
+      lead: date > 0 ? Math.round((sentAt + skew - date) / 1e3) : null,
+      /* Segundos que el reloj de la TV difiere del reloj del CDN. */
+      tv: date > 0 ? Math.round((Date.now() - date) / 1e3) : null,
+      why: "",
+    };
+  stats.auth.push(rec);
+  while (stats.auth.length > 6) stats.auth.shift();
+  return rec;
+}
+function safeReason(text) {
+  return String(text || "")
+    .replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/[A-Za-z0-9+\/=_-]{20,}/g, "[oculto]")
+    .replace(/\s+/g, " ")
+    .slice(0, 60);
+}
+function noteRenewal(before, err, fresh) {
+  var live = stats.live,
+    after = fresh && fresh.sign && fresh.sign.info;
+  if (err || !fresh) {
+    live.renewFail++;
+    return;
+  }
+  live.renewOk++;
+  if (!after) return;
+  live.kind = after.kind || live.kind;
+  if (!before) return;
+  if (before.sid && before.sid === after.sid) live.sameSession++;
+  if (before.cred && before.cred === after.cred) live.sameToken++;
+}
 /* Renueva el token de la sesión de TV en vivo por el portal cuando el CDN
    rechaza la firma incluso después de re-firmar (el token de reproducción
    caduca o queda bloqueado a los ~40-60 s). La URL del proxy no cambia: se
@@ -120,9 +169,11 @@ function refreshLiveToken(r, n, cb) {
     return;
   }
   entry._refreshWaiters = [cb];
+  var infoBefore = sign.info || null;
   var done = function (err, fresh) {
     var waiters = entry._refreshWaiters || [];
     entry._refreshWaiters = null;
+    noteRenewal(infoBefore, err, fresh);
     if (!err && fresh) {
       if (fresh.url) {
         rememberStaleOrigin(entry, entry.url, fresh.url);
@@ -237,6 +288,7 @@ function add(e, t, r, n, o, live, is247, sign) {
       at: Date.now(),
     };
   remember(s, a);
+  if (live) stats.live.kind = (sign && sign.info && sign.info.kind) || "";
   var i = urlmod.parse(e || "");
   if (i.hostname && !dnsx.isIpv4(i.hostname) && !a.resolvedIp) {
     var l = dnsx.cached(i.hostname);
@@ -444,9 +496,7 @@ function mediaRequest(e, t, r, n) {
      fallback pegajoso a la firma original. */
   if (e.sign && "function" == typeof e.sign.headers) {
     var signHost = String(o.hostname || "").toLowerCase(),
-      skew = Object.prototype.hasOwnProperty.call(clockByHost, signHost)
-        ? clockByHost[signHost]
-        : clockSkewMs,
+      skew = liveSkewFor(signHost),
       sg = e.sign.headers(e.url, Date.now() + skew);
     if (sg)
       for (c in sg)
@@ -927,6 +977,9 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
       if (!t.finished) {
         var reqHost = String(urlmod.parse(r.url || "").hostname || "").toLowerCase(),
           usedSign = r.sign,
+          sentAt = Date.now(),
+          usedSkew = liveSkewFor(reqHost),
+          authRec = null,
           a = mediaRequest(r, "HEAD" === e.method ? "HEAD" : "GET", o, s),
           i = a.secure,
           l = a.options;
@@ -979,6 +1032,15 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               !r.hlsState &&
               r.url &&
               /\.m3u8/i.test(r.url);
+          if (isAuthErr && r.isLive && usedSign)
+            authRec = noteAuthReject(
+              r,
+              o,
+              reqHost,
+              refreshTried ? "renovada" : resignTried ? "refirmada" : "primera",
+              sentAt,
+              usedSkew
+            );
           if (isAuthErr || isServerErr || isDeadManifest) {
             /* Otra peticion ya renovo la sesion mientras esta viajaba con la
                firma anterior: se usa esa renovacion. Pedir otra al portal
@@ -1128,6 +1190,10 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               return void o.resume();
             }
             o.on("error", p);
+            if (authRec)
+              o.once("data", function (chunk) {
+                authRec.why = safeReason(chunk.toString("utf8", 0, 400));
+              });
             t.writeHead(o.statusCode, manifestErrorHeaders);
             return void o.pipe(t);
           }
@@ -1588,6 +1654,8 @@ module.exports = {
       lastAt: stats.lastAt,
       hls: stats.hls.slice(),
       seg: stats.seg.slice(),
+      auth: stats.auth.slice(),
+      live: stats.live,
     };
   },
 };
