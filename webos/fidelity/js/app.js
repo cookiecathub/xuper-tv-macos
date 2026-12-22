@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.158";
+  var APP_VERSION = "3.1.159";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -934,7 +934,13 @@
           r = function (t) {
             P("home", { root: n }, function (o, s) {
               if (!o && s && !1 !== s.returnValue && s.items && s.items.length)
-                return ((e[n] = s.items), f.roots++, (a = !0), i());
+                return (
+                  (e[n] = s.items),
+                  xNoteImageOrigin(s.items),
+                  f.roots++,
+                  (a = !0),
+                  i()
+                );
               t < 2
                 ? setTimeout(function () {
                   r(t + 1);
@@ -3621,7 +3627,8 @@
         var loadImg = function (img) {
           if (img && !img.hasAttribute("src")) {
             img.style.display = "";
-            img.src = img.getAttribute("data-poster-src");
+            img._usesPlaceholder = !1;
+            xLoadPoster(img);
           }
         };
         var evictImg = function (img) {
@@ -3681,7 +3688,7 @@
         var e = root.querySelectorAll("img[data-poster-src]");
         for (var i = 0; i < e.length; i++) {
           var r = e[i];
-          var o = n(r, ".poster, .bento");
+          var o = n(r, ".poster, .bento, .history-card");
           var isBento = o && o.classList.contains("bento");
           var s =
             o && o.getBoundingClientRect
@@ -3738,9 +3745,78 @@
      se reintenta una sola vez por el proxy del servicio (DoH + IP directa).
      No toca reproducción ni el riel: sólo cambia el src de la imagen. */
   var xImgProxyCache = {};
+  /* El portal rota el dominio de sus imagenes, pero la ruta
+     /public/images/<id> no cambia. El historial y el catalogo incluido en la
+     app guardan dominios ya dados de baja: se piden al dominio vigente, que
+     sale solo de la respuesta en linea del portal. Se recuerda para que el
+     siguiente arranque no espere al catalogo. */
+  var IMAGE_ORIGIN_KEY = "xuper_image_origin_v1",
+    xImageOrigin = "";
+  try {
+    xImageOrigin = localStorage.getItem(IMAGE_ORIGIN_KEY) || "";
+  } catch (e) { }
+  function xPortalImageOrigin(url) {
+    var m = /^(https?:\/\/[^\/]+)\/public\/images\//i.exec(String(url || ""));
+    return m ? m[1] : "";
+  }
+  function xFreshPosterUrl(url) {
+    var old = xPortalImageOrigin(url);
+    return old && xImageOrigin
+      ? xImageOrigin + String(url).slice(old.length)
+      : url;
+  }
+  function xNoteImageOrigin(items) {
+    var now = "";
+    for (var i = 0; !now && i < items.length; i++)
+      now = xPortalImageOrigin(items[i] && items[i].poster);
+    if (!now || now === xImageOrigin) return;
+    xImageOrigin = now;
+    try {
+      localStorage.setItem(IMAGE_ORIGIN_KEY, now);
+    } catch (e) { }
+    /* Reintenta las que ya fallaron con el dominio anterior. */
+    var imgs = document.querySelectorAll("img[data-poster-src][src]");
+    for (var k = 0; k < imgs.length; k++) {
+      var img = imgs[k],
+        saved = img.getAttribute("data-poster-src");
+      if (!xPortalImageOrigin(saved)) continue;
+      if (img.naturalWidth && !img._usesPlaceholder) continue;
+      img._httpFallback = !1;
+      img._usesPlaceholder = !1;
+      img.style.display = "";
+      xLoadPoster(img);
+    }
+  }
+  /* Un banner de 1920x1080 ocupa 8 MB decodificado aunque se muestre chico, y
+     el portal no ofrece otros tamanos: se pide reducido al servicio. Si no
+     puede, se usa la imagen directa. */
+  var BIG_IMAGE_PIXELS = 1e6,
+    xImgSmall = {},
+    xImgBig = {};
+  function xLoadPoster(img) {
+    var url = xFreshPosterUrl(img.getAttribute("data-poster-src") || ""),
+      width = img._maxWidth || xImgBig[url];
+    if (!width || img._noShrink || !/^https?:\/\//i.test(url)) {
+      img.src = url;
+      return;
+    }
+    if (xImgSmall[url]) {
+      img.src = xImgSmall[url];
+      return;
+    }
+    if (img._shrinking === url) return;
+    img._shrinking = url;
+    P("imageProxy", { url: url, width: width }, function (err, res) {
+      if (img._shrinking !== url) return;
+      img._shrinking = "";
+      var ok = !err && res && !1 !== res.returnValue && res.url;
+      if (ok) xImgSmall[url] = res.url;
+      img.src = ok ? res.url : url;
+    });
+  }
   function xPosterProxyFallback(img, onGiveUp) {
     if (!img) return !1;
-    var original = img.getAttribute("data-poster-src") || "";
+    var original = xFreshPosterUrl(img.getAttribute("data-poster-src") || "");
     if (!/^https?:\/\//i.test(original)) return !1;
     var cached = xImgProxyCache[original];
     if (cached) {
@@ -3767,13 +3843,38 @@
   }
   function wirePosterFailover(img, card, goldItem, gold) {
     var giveUp = function () {
+      if (img._placeholder) {
+        img._usesPlaceholder = !0;
+        img.src = img._placeholder;
+        return;
+      }
       img.style.display = "none";
       if (card) {
         card.classList.add("is-img-error");
         if (gold) addGoldPosterFallback(card, goldItem);
       }
     };
+    img.onload = function () {
+      if (this._usesPlaceholder || this._noShrink) return;
+      if (!(this.naturalWidth * this.naturalHeight > BIG_IMAGE_PIXELS)) return;
+      var url = xFreshPosterUrl(this.getAttribute("data-poster-src") || "");
+      if (this.src === xImgSmall[url]) {
+        /* El servicio no pudo reducirla y devolvio la original. */
+        this._noShrink = !0;
+        return;
+      }
+      xImgBig[url] = 480;
+      xLoadPoster(this);
+    };
     img.onerror = function () {
+      if (this._usesPlaceholder) return;
+      var small = xFreshPosterUrl(this.getAttribute("data-poster-src") || "");
+      if (xImgSmall[small] && this.src === xImgSmall[small]) {
+        delete xImgSmall[small];
+        this._noShrink = !0;
+        this.src = small;
+        return;
+      }
       if (
         this.src &&
         0 === this.src.indexOf("https://") &&
@@ -5670,6 +5771,7 @@
     if (d) {
       var c = e("img", "bento-img");
       (c.setAttribute("data-poster-src", d),
+        (c._maxWidth = r > 600 ? 960 : 480),
         wirePosterFailover(c, l, t, !1),
         l.appendChild(c));
     }
@@ -10010,8 +10112,14 @@
             i = document.createElement("img");
           ((i.className = "history-poster"),
             (i.alt = ""),
-            (i.src =
-              t.poster || "assets/original/common/bg_placehoder_vertical.png"),
+            /* Carga diferida: solo las visibles, con reintento y respaldo. */
+            (i._placeholder =
+              "assets/original/common/bg_placehoder_vertical.png"),
+            i.setAttribute(
+              "data-poster-src",
+              t.poster || i._placeholder
+            ),
+            wirePosterFailover(i, null, t, !1),
             a.appendChild(i));
           var n = t.series
             ? "Ya miró hasta " +
@@ -12697,7 +12805,13 @@
           xSmoothSeekRestart = 0;
           if (t) {
             if (kr(t)) {
-              var a = xRelayUrl(t, e, Xi ? "a=" + Xi : "");
+              /* Qr() pudo agregar el start= del historial: manda la posicion
+                 actual y no pueden ir los dos en la misma URL. */
+              var a = xRelayUrl(
+                e >= 1 ? t.split("?")[0] : t,
+                e,
+                Xi ? "a=" + Xi : ""
+              );
               Gr(a);
             } else if ((Gr(t), e > 0))
               try {
@@ -15385,7 +15499,7 @@
            encadenando el siguiente. */
         var smoothDur = Hr();
         if (s > 3 && smoothDur > 60 && s >= smoothDur - 20) s = 0;
-        if (/127\.0\.0\.1:8787\/s\//.test(o)) {
+        if (/127\.0\.0\.1:8787\/[st]\//.test(o)) {
           /* Si el vigilante de tirones pidió audio transcodificado, la URL
              lleva aac=1 desde el primer arranque de esa reapertura. */
           var startAt = s > 3 ? s : 0;
@@ -15476,7 +15590,15 @@
       !X.playerEpisode ||
       X.playerEpisode === a ||
       X.playerEpisode.id === a.id,
-      n = "detail" === X.screen && xe && !!xe.src && X.playerItem === e && i;
+      /* getAttribute y no `xe.src`: al cerrar queda src="" y la propiedad
+         devuelve la URL de la pagina, asi que reabrir el mismo titulo se daba
+         por cargado y dejaba la pantalla en negro. */
+      n =
+        "detail" === X.screen &&
+        xe &&
+        !!xe.getAttribute("src") &&
+        X.playerItem === e &&
+        i;
     ((X.playerMode = "vod"),
       (vodUserPaused = !1),
       e && X.playerItem !== e && _n(),
@@ -15494,7 +15616,12 @@
       rt(Ce),
       vi(),
       n
-        ? X.streamError || (Dr(), jr(""), $r())
+        ? X.streamError ||
+          (Dr(),
+            jr(""),
+            $r(),
+            /* Volver a la ficha pausa el video: "Reproducir" lo retoma. */
+            xe.paused && (si("none"), Mr()))
         : (showLoadingBackdrop(X.playerItem, "Cargando " + ((X.playerItem && X.playerItem.title) || "") + "…"), Jr(X.playerItem, X.playerEpisode)));
   }
   function Yr(e, t, a) {

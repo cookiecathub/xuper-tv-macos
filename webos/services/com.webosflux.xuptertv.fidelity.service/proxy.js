@@ -6,6 +6,8 @@ var http = require("http"),
   tsIndexer = require("./ts-indexer"),
   dnsx = require("./dnsx"),
   upstream = require("./upstream"),
+  imageResize = require("./image-resize"),
+  MAX_RESIZE_BYTES = 8388608,
   MAX_TOKENS = 6,
   tokens = {},
   order = [],
@@ -400,8 +402,37 @@ function imageError(t, code, msg) {
     t.end(msg || "image error");
   } catch (e) {}
 }
+function sendImage(t, type, data) {
+  try {
+    t.writeHead(200, {
+      "Content-Type": type,
+      "Content-Length": data.length,
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "private, max-age=86400",
+    });
+    t.end(data);
+  } catch (e) {}
+}
+/* Junta la imagen y la entrega reducida; si no se puede, va la original. */
+function sendResized(t, res, type, key, width) {
+  var parts = [];
+  res.on("data", function (d) {
+    parts.push(d);
+  });
+  res.on("end", function () {
+    var data = Buffer.concat(parts);
+    imageResize.resize(key, data, width, function (small) {
+      small ? sendImage(t, "image/jpeg", small) : sendImage(t, type, data);
+    });
+  });
+}
 function serveImage(e, t, r, depth) {
-  var u = fromBase64Url(r || "");
+  var u = fromBase64Url(r || ""),
+    wm = /[?&]w=(\d{2,4})(?:&|$)/.exec(e.url || ""),
+    width = wm ? Number(wm[1]) : 0,
+    key = width + "|" + u,
+    ready = width ? imageResize.cached(key) : null;
+  if (ready) return sendImage(t, "image/jpeg", ready);
   if (!/^https?:\/\//i.test(u)) return imageError(t, 400, "url invalida");
   if ((depth || 0) > 2) return imageError(t, 502, "demasiadas redirecciones");
   var rec = {
@@ -439,6 +470,11 @@ function serveImage(e, t, r, depth) {
             done = !0;
             return imageError(t, st >= 400 ? 502 : 415, "sin imagen");
           }
+          if (
+            width &&
+            !(Number(res.headers["content-length"]) > MAX_RESIZE_BYTES)
+          )
+            return sendResized(t, res, ct, key, width);
           var h = {
             "Content-Type": ct,
             "Access-Control-Allow-Origin": "*",
