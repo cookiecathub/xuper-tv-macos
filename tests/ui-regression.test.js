@@ -342,6 +342,7 @@ test("catalog merge keeps the first row an item appeared in", () => {
     h: ["featured", "movies"],
     L(items) { captured = items; },
     M() { return []; },
+    S(value, fallback) { return value === undefined || value === null || value === "" ? fallback : String(value); },
     xCatalogOrigin: { at: 0, total: 0, moviezone: 0 },
     Date,
     Object,
@@ -360,6 +361,66 @@ test("catalog merge keeps the first row an item appeared in", () => {
   assert.equal(captured[0].row, "Novedades 2026");
   // Other fields still fill in from later duplicates.
   assert.equal(captured[0].score, "7");
+});
+
+test("catalog merge normalizes portal entries that only provide vodId", () => {
+  let captured = null;
+  const context = {
+    h: ["movies"],
+    L(items) { captured = items; },
+    M() { return []; },
+    S(value, fallback) { return value === undefined || value === null || value === "" ? fallback : String(value); },
+    xCatalogOrigin: { at: 0, total: 0, moviezone: 0 },
+    Date,
+    Object,
+    String
+  };
+  vm.runInNewContext(
+    functionBody(app, "function O(", "function q()"),
+    context
+  );
+  context.O({
+    movies: [{ vodId: "vod-42", title: "Título del portal", type: "movie" }]
+  });
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].id, "vod-42");
+  assert.equal(captured[0].portal, true);
+});
+
+test("catalog merge preserves rich metadata when a later portal duplicate is sparse", () => {
+  let captured = null;
+  const normalizer = {
+    S(value, fallback) { return value === undefined || value === null || value === "" ? fallback : String(value); },
+    o(value) { return String(value).toLowerCase(); },
+    w(value) { return value || ""; },
+    p: { mode: "normal" },
+    Object,
+    String,
+    Math,
+    parseInt
+  };
+  vm.runInNewContext(functionBody(app, "function T(", "function _(e,"), normalizer);
+  const context = {
+    h: ["featured", "movies"],
+    L(items) { captured = items.map((item, index) => normalizer.T(item, index + 1)); },
+    M() { return []; },
+    S: normalizer.S,
+    T: normalizer.T,
+    xCatalogOrigin: { at: 0, total: 0, moviezone: 0 },
+    Date,
+    Object,
+    String
+  };
+  vm.runInNewContext(functionBody(app, "function O(", "function q()"), context);
+  context.O({
+    featured: [{ id: "A", title: "Completa", synopsis: "Sinopsis real", category: "Drama", type: "teleplay", episodes: [{ id: "E1" }] }],
+    movies: [{ id: "A", row: "Destacadas", score: "8" }]
+  });
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].title, "Completa");
+  assert.equal(captured[0].synopsis, "Sinopsis real");
+  assert.deepEqual(Array.from(captured[0].episodes), [{ id: "E1" }]);
+  assert.equal(captured[0].score, "8");
 });
 
 test("hero selection prefers the portal's new-release row over a themed first row", () => {

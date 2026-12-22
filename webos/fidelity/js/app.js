@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.151";
+  var APP_VERSION = "3.1.152";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -832,8 +832,14 @@
       a = [],
       i = {};
     function n(e) {
-      if (e && e.id) {
-        var n = String(e.id);
+      if (e) {
+        var n = S(
+          e.id || e.vodId || e.programId || e.program_id || e.tmdb_id,
+          ""
+        );
+        if (!n) return;
+        e.id || (e.id = n);
+        n = String(n);
         if (t[n]) {
           var r = t[n];
           for (var o in e)
@@ -851,8 +857,9 @@
       }
     }
     for (var r = 0; r < h.length; r++)
-      for (var o = e[h[r]] || [], s = 0; s < o.length; s++)
+      for (var o = e[h[r]] || [], s = 0; s < o.length; s++) {
         ((o[s].portal = !0), n(o[s]));
+      }
     /* v3.1.113 — Registra de dónde salió el catálogo mostrado. */
     var coTotal = 0,
       coMz = 0;
