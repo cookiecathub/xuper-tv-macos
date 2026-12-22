@@ -164,6 +164,32 @@ function locate(read, target, duration, cache, done) {
     begin();
   });
 }
+/* Duracion real: del primer PTS al ultimo, con dos lecturas. El portal informa
+   0 en muchas series y la TV no la conoce en Modo Fluido. */
+function measure(read, cache, done) {
+  read(0, WINDOW - 1, function (err, head, total) {
+    if (err) return done(err);
+    var s = scan(head);
+    if (!s || s.first < 0 || !(total > 4 * WINDOW))
+      return done(new Error("no es un MPEG-TS medible"));
+    var pos = Math.floor((total - WINDOW) / PACKET) * PACKET;
+    read(pos, pos + WINDOW - 1, function (err, tail) {
+      if (err) return done(err);
+      var e = scan(tail),
+        length = 0;
+      e &&
+        e.starts.forEach(function (k) {
+          length = Math.max(length, seconds(k.pts, s.first));
+        });
+      if (!(length > 60 && length < 43200))
+        return done(new Error("duracion no valida"));
+      cache.origin = s.first;
+      cache.rate = total / length;
+      cache.length = total;
+      done(null, length);
+    });
+  });
+}
 /* Lector por rango contra el proxy local, que ya resuelve DoH, SNI y firma. */
 function httpReader(url, live) {
   return function (from, to, cb) {
@@ -211,8 +237,8 @@ function httpReader(url, live) {
     };
   };
 }
-/* Igual que locate(), con limite de tiempo. Devuelve una funcion para cancelar. */
-function locateUrl(url, target, duration, cache, timeoutMs, done) {
+/* Da a run() un lector con limite de tiempo. Devuelve una funcion para cancelar. */
+function timed(url, timeoutMs, done, run) {
   var live = {},
     over = !1,
     timer,
@@ -226,11 +252,27 @@ function locateUrl(url, target, duration, cache, timeoutMs, done) {
     live.abort && live.abort();
     end(new Error("tiempo agotado"));
   }, timeoutMs);
-  locate(httpReader(url, live), target, duration, cache, end);
+  run(httpReader(url, live), end);
   return function () {
     over = !0;
     clearTimeout(timer);
     live.abort && live.abort();
   };
 }
-module.exports = { scan: scan, locate: locate, locateUrl: locateUrl };
+function locateUrl(url, target, duration, cache, timeoutMs, done) {
+  return timed(url, timeoutMs, done, function (read, end) {
+    locate(read, target, duration, cache, end);
+  });
+}
+function measureUrl(url, cache, timeoutMs, done) {
+  return timed(url, timeoutMs, done, function (read, end) {
+    measure(read, cache, end);
+  });
+}
+module.exports = {
+  scan: scan,
+  locate: locate,
+  locateUrl: locateUrl,
+  measure: measure,
+  measureUrl: measureUrl,
+};

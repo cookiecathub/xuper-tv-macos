@@ -23,6 +23,7 @@ var http = require("http"),
   /* Limite para ubicar el minuto antes de lanzar ffmpeg; pasado ese tiempo se
      usa la busqueda propia de ffmpeg. */
   LOCATE_BUDGET_MS = 6e3,
+  MEASURE_BUDGET_MS = 6000,
   startDeadline = 0,
   /* Últimas líneas del relay (solo diagnóstico). Se muestran en
      Diagnóstico → Modo Fluido para saber por qué no arrancó el vídeo. */
@@ -328,6 +329,39 @@ function locateStart(session, plan, first, start, res, next) {
   current = job;
   res.on("close", stop);
 }
+/* GET /d/<token>: duracion real en segundos, o 0 si no se pudo saber. No toca
+   el ffmpeg en curso. */
+function sendDuration(session, res) {
+  var send = function () {
+    try {
+      res.writeHead(200, {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+      });
+      res.end(JSON.stringify({ duration: session.realDuration || 0 }));
+    } catch (e) {}
+  };
+  if (session.realDuration || !session.proxyUrl) return send();
+  tsSeek.measureUrl(
+    session.proxyUrl,
+    session.seekCache,
+    MEASURE_BUDGET_MS,
+    function (err, length) {
+      var listed = session.duration;
+      /* Un archivo con saltos de reloj daria un valor absurdo. */
+      if (!err && listed > 60 && (length < listed / 2 || length > listed * 2))
+        err = new Error("no coincide con el portal");
+      err || (session.realDuration = session.duration = Math.floor(length));
+      log(
+        err
+          ? "duracion no medida (" + err.message + ")"
+          : "duracion medida: " + session.realDuration + " s"
+      );
+      send();
+    }
+  );
+}
 function resolveForFfmpeg(e, t) {
   var r = urlmod.parse(e.url || "");
   if (
@@ -424,6 +458,8 @@ var server = http.createServer(function (e, t) {
       }),
       t.end("aborted")
     );
+  var asked = /^\/d\/([0-9a-f]+)$/.exec(r.pathname || "");
+  if (asked && sessions[asked[1]]) return sendDuration(sessions[asked[1]], t);
   var o = /^\/(s|t)\/([0-9a-f]+)\.(mp4|ts)$/.exec(r.pathname || ""),
     n = o && sessions[o[2]];
   if (!n)
