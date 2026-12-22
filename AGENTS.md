@@ -245,6 +245,11 @@ Los controles de navegación de canales en vivo, el sistema de favoritos y el ca
      `#EXT-X-MEDIA-SEQUENCE` y `#EXT-X-DISCONTINUITY-SEQUENCE` al primer segmento servido,
      conservando `#EXT-X-KEY` / `#EXT-X-MAP` si existieran.
    - `#EXT-X-START:TIME-OFFSET=-15` se mantiene **solo en 24/7** como refuerzo del arranque cerca del borde en vivo.
+   - **Huecos de la señal de origen** (autorizado 2026-12-22 con "modificar TV en vivo"): si
+     `rd=` de `#EXT-SEGMENT` salta más de 3 s respecto del segmento anterior, ese segmento trae
+     el salto adentro y congela el reproductor nativo (medido en `A&E FHD`, webOS 4). `skipSourceGaps`
+     no lo entrega y marca el siguiente con `#EXT-X-DISCONTINUITY`. Es la única excepción a la
+     entrega completa; solo la marca, sin saltear el segmento, no evita el congelamiento.
    - Los **canales en vivo normales se sirven completos** (sin recorte de ventana ni `#EXT-X-START`);
      solo se les renumera la secuencia.
    - **Nunca tocar** los manifiestos VOD, los que llevan `#EXT-X-ENDLIST` ni la reproducción

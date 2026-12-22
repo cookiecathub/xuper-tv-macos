@@ -788,6 +788,65 @@ function noteHls(lines, is247, outText) {
   });
   while (stats.hls.length > 6) stats.hls.shift();
 }
+/* Un canal cuyo origen pierde la senal esconde el hueco dentro de un segmento:
+   sus marcas de tiempo saltan decenas de segundos y el reproductor de webOS se
+   congela ahi para siempre. El portal publica el inicio de cada segmento
+   (#EXT-SEGMENT ... rd=ms), asi que ese segmento se reconoce y no se entrega; el
+   siguiente queda anotado para llevar #EXT-X-DISCONTINUITY. Sin rd, o sin
+   huecos, la lista no cambia. */
+function skipSourceGaps(lines, state) {
+  var gaps = state.hlsGaps || (state.hlsGaps = { skip: {}, tag: {} }),
+    out = [],
+    block = [],
+    present = {},
+    start = -1,
+    duration = 0,
+    expected = -1,
+    pending = !1,
+    left = 0,
+    has = function (map, k) {
+      return Object.prototype.hasOwnProperty.call(map, k);
+    },
+    i,
+    line,
+    m,
+    k;
+  for (i = 0; i < lines.length; i++)
+    lines[i] && "#" !== lines[i].charAt(0) && left++;
+  for (i = 0; i < lines.length; i++) {
+    line = lines[i] || "";
+    m = /^#EXT-SEGMENT:.*\brd=(\d+)/.exec(line);
+    if (m) start = Number(m[1]);
+    m = /^#EXTINF:\s*([\d.]+)/.exec(line);
+    if (m) duration = parseFloat(m[1]) || 0;
+    if (!line || "#" === line.charAt(0)) {
+      block.push(lines[i]);
+      continue;
+    }
+    present[line] = !0;
+    /* 3 s de tolerancia: en canales sanos la diferencia es de milisegundos. */
+    if (start >= 0 && expected >= 0 && start - expected > 3e3)
+      gaps.skip[line] = !0;
+    if (has(gaps.skip, line) && left > 3) {
+      left--;
+      pending = !0;
+      block = block.filter(function (t) {
+        return 0 !== t.indexOf("#EXT-SEGMENT:") && 0 !== t.indexOf("#EXTINF");
+      });
+      out = out.concat(block);
+    } else {
+      if (pending && !has(gaps.tag, line)) gaps.tag[line] = 1;
+      pending = !1;
+      out = out.concat(block, line);
+    }
+    expected = start >= 0 ? start + duration * 1e3 : -1;
+    start = -1;
+    block = [];
+  }
+  for (k in gaps.skip) has(present, k) || delete gaps.skip[k];
+  for (k in gaps.tag) 2 === gaps.tag[k] && !has(present, k) && delete gaps.tag[k];
+  return out.concat(block);
+}
 function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
   var n = String(e || "")
     .replace(/^\uFEFF/, "")
@@ -827,6 +886,12 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
     m2 = /^#EXT-X-TARGETDURATION:\s*([\d.]+)/.exec(s2);
     if (m2) target = parseFloat(m2[1]) || 0;
     if (0 === s2.indexOf("#EXTINF")) segStarts.push(i2);
+  }
+  if (!finite && !isMaster && state && state.isLive) {
+    n = skipSourceGaps(n, state);
+    segStarts = [];
+    for (i2 = 0; i2 < n.length; i2++)
+      if (0 === (n[i2] || "").indexOf("#EXTINF")) segStarts.push(i2);
   }
   /* Canales 24/7 en vivo: el reproductor nativo de webOS arranca en el primer
      segmento del manifiesto, no en el borde en vivo. Si la ventana del CDN es
@@ -975,6 +1040,26 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
           seqState._discBaseSeq = (seqState._discBaseSeq || 0) + 1;
         }
       }
+      /* Corte de linea de tiempo tras un segmento salteado. La marca acompana a
+         su segmento mientras se entrega; al salir pasa a la secuencia base. */
+      var gapTags = (seqState.hlsGaps && seqState.hlsGaps.tag) || {};
+      for (i2 = n.length - 1; i2 >= 0; i2--) {
+        s2 = n[i2] || "";
+        if (!s2 || "#" === s2.charAt(0) || 1 !== gapTags[s2]) continue;
+        for (k2 = i2; k2 > 0; k2--)
+          if (
+            0 !== (n[k2 - 1] || "").indexOf("#EXTINF") &&
+            0 !== (n[k2 - 1] || "").indexOf("#EXT-SEGMENT:")
+          )
+            break;
+        if (0 !== (n[k2 - 1] || "").indexOf("#EXT-X-DISCONTINUITY"))
+          n.splice(k2, 0, "#EXT-X-DISCONTINUITY");
+      }
+      for (key in gapTags)
+        if (1 === gapTags[key] && segKeys.indexOf(key) < 0) {
+          gapTags[key] = 2;
+          seqState._discBaseSeq = (seqState._discBaseSeq || 0) + 1;
+        }
       if (seqState._discBaseSeq > 0) {
         var dsLine = -1;
         for (i2 = 0; i2 < n.length; i2++)
