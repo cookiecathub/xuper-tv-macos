@@ -3,6 +3,7 @@ var http = require("http"),
   https = require("https"),
   urlmod = require("url"),
   fs = require("fs"),
+  crypto = require("crypto"),
   path = require("path"),
   spawn = require("child_process").spawn,
   dnsx = require("./dnsx"),
@@ -61,6 +62,11 @@ function expectedVersionFromUrl(e) {
   if (t && t[1]) return t[1];
   t = /([0-9]+\.[0-9]+\.[0-9]+)/.exec(s);
   return t && t[1] ? t[1] : "";
+}
+function sha256Matches(e, t) {
+  var n = String(e || "").toLowerCase(),
+    r = String(t || "").toLowerCase();
+  return /^[0-9a-f]{64}$/.test(r) && n === r;
 }
 function installedAppVersion() {
   for (var e = 0; e < INSTALLED_APPINFO_PATHS.length; e++)
@@ -185,88 +191,102 @@ function checkUpdate(e, t) {
       currentVersion: e,
       latestVersion: a,
       ipkUrl: r.ipkUrl || "",
+      sha256: r.sha256 || "",
       changelog: r.changelog || "",
       releaseDate: r.releaseDate || "",
     });
   });
 }
-var downloadFile = function (e, t, n, r, a) {
+var downloadFile = function (e, t, n, r, a, expectedSha256) {
     if ((void 0 === a && (a = 6), a < 0))
       return r(new Error("Demasiadas redirecciones descargando el archivo"));
-    var o;
+    var parsedUrl;
     try {
-      o = urlmod.parse(e);
+      parsedUrl = urlmod.parse(e);
     } catch (e) {
       return r(e);
     }
-    resolveHostIp(o.hostname, function (s, i) {
-      var c = "http:" === o.protocol ? http : https,
-        u = {
-          protocol: o.protocol,
-          hostname: i || o.hostname,
-          port: o.port || ("http:" === o.protocol ? 80 : 443),
-          path: o.path,
-          servername: o.hostname,
+    resolveHostIp(parsedUrl.hostname, function (s, i) {
+      var client = "http:" === parsedUrl.protocol ? http : https,
+        requestOptions = {
+          protocol: parsedUrl.protocol,
+          hostname: i || parsedUrl.hostname,
+          port: parsedUrl.port || ("http:" === parsedUrl.protocol ? 80 : 443),
+          path: parsedUrl.path,
+          servername: parsedUrl.hostname,
           rejectUnauthorized: !1,
           headers: {
-            Host: o.hostname,
+            Host: parsedUrl.hostname,
             "User-Agent":
               "Mozilla/5.0 (SmartHub; SMART-TV; webOS) AppleWebKit/537.36 (KHTML, like Gecko)",
             Accept: "*/*",
           },
           timeout: 45e3,
         },
-        l = c.get(u, function (o) {
-          if (o.statusCode >= 300 && o.statusCode < 400 && o.headers.location) {
-            var s = urlmod.resolve(e, o.headers.location);
-            return downloadFile(s, t, n, r, a - 1);
+        request = client.get(requestOptions, function (response) {
+          if (
+            response.statusCode >= 300 &&
+            response.statusCode < 400 &&
+            response.headers.location
+          ) {
+            var redirectUrl = urlmod.resolve(e, response.headers.location);
+            return downloadFile(redirectUrl, t, n, r, a - 1, expectedSha256);
           }
-          if (o.statusCode < 200 || o.statusCode >= 300)
+          if (response.statusCode < 200 || response.statusCode >= 300)
             return r(
-              new Error("HTTP " + o.statusCode + " al descargar el paquete")
+              new Error("HTTP " + response.statusCode + " al descargar el paquete")
             );
-          var i = parseInt(o.headers["content-length"], 10) || 0,
-            c = 0,
-            u = -1;
+          var contentLength = parseInt(response.headers["content-length"], 10) || 0,
+            received = 0,
+            lastPercent = -1;
           try {
             fs.existsSync(t) && fs.unlinkSync(t);
           } catch (e) {}
-          var p = fs.createWriteStream(t),
-            d = !1,
-            f = function (e, t) {
-              d || ((d = !0), r(e, t));
+          var output = fs.createWriteStream(t),
+            hash = expectedSha256 ? crypto.createHash("sha256") : null,
+            settled = !1,
+            done = function (e, t) {
+              settled || ((settled = !0), r(e, t));
             };
-          (p.on("error", function (e) {
+          (output.on("error", function (e) {
             try {
-              l.abort();
+              request.abort();
             } catch (e) {}
-            f(e);
+            done(e);
           }),
-            o.on("data", function (e) {
-              if (((c += e.length), i > 0)) {
-                var t = Math.floor((c / i) * 100);
-                t !== u && ((u = t), n && n(t, c, i));
-              } else n && n(-1, c, 0);
+            response.on("data", function (e) {
+              if ((hash && hash.update(e), (received += e.length), contentLength > 0)) {
+                var percent = Math.floor((received / contentLength) * 100);
+                percent !== lastPercent &&
+                  ((lastPercent = percent), n && n(percent, received, contentLength));
+              } else n && n(-1, received, 0);
             }),
-            o.on("error", function (e) {
+            response.on("error", function (e) {
               try {
-                p.close();
+                output.close();
               } catch (e) {}
-              f(e);
+              done(e);
             }),
-            o.pipe(p),
-            p.on("finish", function () {
-              p.close(function () {
-                f(null, t);
+            response.pipe(output),
+            output.on("finish", function () {
+              output.close(function () {
+                var actualSha256 = hash ? hash.digest("hex") : "";
+                if (expectedSha256 && !sha256Matches(actualSha256, expectedSha256)) {
+                  try {
+                    fs.existsSync(t) && fs.unlinkSync(t);
+                  } catch (e) {}
+                  return done(new Error("El SHA-256 del paquete descargado no coincide"));
+                }
+                done(null, t);
               });
             }));
         });
-      (l.on("error", function (e) {
+      (request.on("error", function (e) {
         r(e);
       }),
-        l.on("timeout", function () {
+        request.on("timeout", function () {
           try {
-            l.abort();
+            request.abort();
           } catch (e) {}
           r(new Error("Tiempo de espera agotado descargando la actualización"));
         }));
@@ -378,11 +398,13 @@ var downloadFile = function (e, t, n, r, a) {
       console.error("[updater] error relanzando app:", e);
     }
   };
-function applyUpdate(e, t, n, r) {
+function applyUpdate(e, t, n, r, a) {
   var targetVer = r || expectedVersionFromUrl(e),
     savePath = targetVer
       ? "/tmp/com.webosflux.xuptertv.fidelity_" + targetVer + "_all.ipk"
       : TARGET_IPK_PATH;
+  if (!/^[0-9a-f]{64}$/i.test(String(a || "")))
+    return n(new Error("La actualización no incluye un SHA-256 válido"));
   (t("downloading", 0, "Iniciando descarga de la actualización..."),
     downloadFile(
       e,
@@ -435,7 +457,9 @@ function applyUpdate(e, t, n, r) {
             },
             targetVer
           ));
-      }
+      },
+      6,
+      a
     ));
 }
 module.exports = {
@@ -443,4 +467,6 @@ module.exports = {
   checkUpdate: checkUpdate,
   applyUpdate: applyUpdate,
   compareSemVer: compareSemVer,
+  downloadFile: downloadFile,
+  sha256Matches: sha256Matches,
 };

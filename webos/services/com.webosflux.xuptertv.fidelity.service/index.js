@@ -845,6 +845,7 @@ function startHttpApi() {
       var r = (e.payload || {}).ipkUrl;
       if (!r) return fail(e, new Error("URL de actualizacion no especificada"));
       var targetVer = (e.payload || {}).targetVersion || (e.payload || {}).version || "";
+      var expectedSha256 = (e.payload || {}).sha256 || "";
       updater.applyUpdate(
         r,
         function (r, a, s) {
@@ -856,7 +857,8 @@ function startHttpApi() {
           if (r) return fail(e, r);
           respond(e, null, { success: !0, finished: !0 });
         },
-        targetVer
+        targetVer,
+        expectedSha256
       );
     }
   }),
