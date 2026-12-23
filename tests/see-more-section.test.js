@@ -22,6 +22,7 @@ function setup() {
     renders: 0,
     pending: null,
     sectionRequestId: 0,
+    sectionShelfOpen: function () { return null; },
     currentSectionContext: null,
     currentSectionCategory: '',
     currentSectionPage: 0,

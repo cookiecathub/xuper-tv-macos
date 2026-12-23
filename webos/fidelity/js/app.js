@@ -172,6 +172,7 @@
   u && (p.devServiceUrl = decodeURIComponent(u[1]));
   var v = { loading: !1, source: "demo", error: null },
     f = { refreshing: !1, lastSync: 0, roots: 0, error: null },
+    xPortalColumns = {},
     h = ["featured", "movies", "series", "anime", "kids", "free"];
   /* v3.1.113 — Origen del catálogo que se está mostrando. El portal y el
      respaldo MovieZone se veían idénticos en pantalla y no había forma de
@@ -936,6 +937,7 @@
               if (!o && s && !1 !== s.returnValue && s.items && s.items.length)
                 return (
                   (e[n] = s.items),
+                  (xPortalColumns[n] = s.columns || []),
                   xNoteImageOrigin(s.items),
                   f.roots++,
                   (a = !0),
@@ -3231,6 +3233,7 @@
       n.length &&
         ya(e, n, 860, {
           sectionTitle: "Destacados",
+          portalRoot: "featured",
           popularTitle: "Títulos más vistos",
           bentoItems: a,
           fallbackRow: "Títulos destacados",
@@ -3249,6 +3252,7 @@
       n.length &&
         ya(e, n, 860, {
           sectionTitle: "Películas",
+          portalRoot: "movies",
           popularTitle: "Películas más populares",
           bentoItems: a,
           fallbackRow: "Más películas",
@@ -3267,6 +3271,7 @@
       n.length &&
         ya(e, n, 860, {
           sectionTitle: "Series",
+          portalRoot: "series",
           popularTitle: "Series más populares",
           bentoItems: a,
           fallbackRow: "Más series",
@@ -3285,6 +3290,7 @@
       n.length &&
         ya(e, n, 860, {
           sectionTitle: "Infantil",
+          portalRoot: "kids",
           popularTitle: "Contenido infantil popular",
           bentoItems: a,
           fallbackRow: "Más infantil",
@@ -3303,6 +3309,7 @@
       n.length &&
         ya(e, n, 860, {
           sectionTitle: "Anime",
+          portalRoot: "anime",
           popularTitle: "Anime más popular",
           bentoItems: a,
           fallbackRow: "Anime y animación",
@@ -3322,6 +3329,7 @@
         remaining.length &&
           ya(t, remaining, 860, {
             sectionTitle: "Novelas",
+            portalRoot: "novels",
             popularTitle: "Novelas y Dramas más populares",
             bentoItems: hero,
             fallbackRow: "Más telenovelas y dramas",
@@ -6526,13 +6534,134 @@
       };
     next();
   }
+  /* Categorías del portal de una pestaña. "All", "Todas" y "Todos" son la misma
+     lista. Novelas no existe como pestaña del portal: usa las de Series. */
+  function sectionColumnsFor(root) {
+    var list = xPortalColumns["novels" === root ? "series" : root] || [],
+      out = [];
+    for (var c = 0; c < list.length; c++) {
+      if ("novels" === root && !/novela|turqu|corean/i.test(list[c].name)) continue;
+      out.push({
+        id: list[c].id,
+        key: /^(all|todas|todos)$/i.test(list[c].name) ? "All" : list[c].name
+      });
+    }
+    return out;
+  }
   /* Explorador de catálogo estilo APK (destino de "Ver más" en cada categoría).
      Sidebar izquierdo con Busca, Filtrar y todas las categorías de la sección.
      Cabecera con migas de pan y contador de páginas.
      Grid derecho de 5 columnas x 2 filas (10 pósteres por página con notas y CC). */
   var currentSectionContext = null,
     currentSectionCategory = "",
-    currentSectionPage = 0;
+    currentSectionPage = 0,
+    sectionShelf = null,
+    sectionPendingInfo = null,
+    sectionPendingTurn = null,
+    SECTION_PAGE = 10,
+    SHELF_BLOCK = 50;
+
+  /* Lista completa de una categoría del portal. Llega en bloques de 50 (5
+     páginas de la pantalla) y solo se conservan el bloque visible y sus
+     vecinos: hay categorías con más de 30.000 títulos y TVs con 1 GB. */
+  function sectionShelfOpen(ctx, category) {
+    var id = ctx && ctx.columnIds && ctx.columnIds[category];
+    if (!id) return (sectionShelf = null);
+    if (!sectionShelf || sectionShelf.id !== id)
+      sectionShelf = { id: id, total: 0, blocks: {}, loading: {}, failed: {} };
+    return sectionShelf;
+  }
+  function sectionShelfBlock(page) {
+    return Math.floor((page * SECTION_PAGE) / SHELF_BLOCK) + 1;
+  }
+  function sectionTotals(shelf, items) {
+    var total = shelf && shelf.total ? shelf.total : items.length;
+    return { titles: total, pages: Math.max(1, Math.ceil(total / SECTION_PAGE)) };
+  }
+  function sectionShelfLoad(shelf, block) {
+    if (shelf.blocks[block] || shelf.loading[block]) return;
+    shelf.loading[block] = !0;
+    P("shelf", { columnId: shelf.id, pageNum: block }, function (err, res) {
+      delete shelf.loading[block];
+      if (sectionShelf !== shelf) return;
+      var list = !err && res && !1 !== res.returnValue ? res.items : null,
+        visible = sectionShelfBlock(currentSectionPage),
+        items = [],
+        n;
+      if (list && (list.length || shelf.total)) {
+        for (n = 0; n < list.length; n++) {
+          var item = T(list[n], n + 1);
+          item._portal = !0;
+          items.push(item);
+        }
+        shelf.blocks[block] = items;
+        shelf.total = parseInt(res.total, 10) || shelf.total || items.length;
+        for (var key in shelf.blocks)
+          if (Math.abs(parseInt(key, 10) - visible) > 1) delete shelf.blocks[key];
+      } else {
+        shelf.failed[block] = !0;
+        /* Sin la lista del portal se conserva lo ya conocido y la búsqueda. */
+        if (!shelf.total && sectionPendingInfo) {
+          var pending = sectionPendingInfo;
+          sectionPendingInfo = null;
+          sectionSearchMore(pending.info, pending.items);
+        }
+      }
+      var turn = sectionPendingTurn;
+      if (turn && turn.block === block) {
+        sectionPendingTurn = null;
+        /* Solo pasa de página si el usuario sigue esperando en la misma tarjeta. */
+        if (shelf.blocks[block] && turn.focus === X.focus && "section" === X.screen && !catalogFilterDialog) {
+          currentSectionPage = turn.page;
+          return renderCatalogExplorer({ card: turn.card });
+        }
+        sectionPageLabel();
+      }
+      if (block === visible) sectionShelfRefresh();
+    });
+  }
+  function sectionShelfRefresh() {
+    /* Detrás de una ficha, la búsqueda o el filtro no se redibuja: se perdería
+       el foco al que hay que volver. Solo se actualiza el contador. */
+    if ("section" !== X.screen || catalogFilterDialog) {
+      sectionPageLabel();
+      return;
+    }
+    var focus = X.focus,
+      keep = null;
+    if (focus && "number" === typeof focus._index) keep = { card: focus._index };
+    else if (focus && focus._catKey && focus._catKey !== currentSectionCategory)
+      keep = { category: focus._catIdx };
+    renderCatalogExplorer(keep);
+  }
+  function sectionPageLabel() {
+    if (!sectionPageInfo || !currentSectionContext) return;
+    var known = currentSectionContext.categoryMap[currentSectionCategory] || [],
+      waiting = sectionPendingTurn || (sectionShelf && !sectionShelf.total && !sectionShelf.failed[1]),
+      totals = sectionTotals(sectionShelf, known);
+    sectionPageInfo.textContent = waiting
+      ? "Cargando…"
+      : (currentSectionPage + 1) + "/" + totals.pages + " · " + totals.titles + " títulos";
+  }
+  function sectionTurnPage(delta, card) {
+    var known = (currentSectionContext && currentSectionContext.categoryMap[currentSectionCategory]) || [],
+      next = currentSectionPage + delta;
+    if (next < 0 || next >= sectionTotals(sectionShelf, known).pages) return !1;
+    if (sectionShelf && sectionShelf.total) {
+      var block = sectionShelfBlock(next);
+      sectionShelf.failed = {};
+      if (!sectionShelf.blocks[block]) {
+        sectionPendingTurn = { block: block, page: next, card: card || 0, focus: X.focus };
+        sectionShelfLoad(sectionShelf, block);
+        sectionPageLabel();
+        return !0;
+      }
+    }
+    currentSectionPage = next;
+    renderCatalogExplorer({ card: card || 0 });
+    return !0;
+  }
+  var sectionPageInfo = null;
 
   function openCatalogSection(title, items, info, context, categoryKey) {
     var scr = t("screen-section");
@@ -6560,7 +6689,8 @@
         sectionTitle: context.sectionTitle,
         categories: [categoryKey].concat(context.categories),
         categoryMap: ownMap,
-        categoryTitles: context.categoryTitles
+        categoryTitles: context.categoryTitles,
+        columnIds: context.columnIds
       };
     }
     currentSectionContext = context;
@@ -6569,9 +6699,16 @@
       currentSectionCategory = context.categories[0];
     }
     currentSectionPage = 0;
+    sectionShelf = null;
+    ++sectionRequestId;
+    var fromPortal = !!sectionShelfOpen(context, currentSectionCategory);
+    sectionPendingInfo = fromPortal && info && info.query ? { info: info, items: items } : null;
 
     renderCatalogExplorer();
+    fromPortal || sectionSearchMore(info, items);
+  }
 
+  function sectionSearchMore(info, items) {
     if (info && info.query) {
       var requestId = ++sectionRequestId,
         openedCategory = currentSectionCategory;
@@ -6590,7 +6727,7 @@
     }
   }
 
-  function renderCatalogExplorer() {
+  function renderCatalogExplorer(wanted) {
     var scr = t("screen-section");
     if (!scr) return;
     var ctx = currentSectionContext;
@@ -6601,28 +6738,45 @@
     var secTitle = ctx.sectionTitle || "Catálogo";
     var allItems = (ctx.categoryMap && ctx.categoryMap[activeCat]) || [];
 
-    var PAGE_SIZE = 10;
-    var totalPages = Math.max(1, Math.ceil(allItems.length / PAGE_SIZE));
+    var shelf = sectionShelfOpen(ctx, activeCat);
+    sectionPendingTurn = null;
+    var PAGE_SIZE = SECTION_PAGE;
+    var totalPages = sectionTotals(shelf, allItems).pages;
     currentSectionPage = Math.max(0, Math.min(totalPages - 1, currentSectionPage || 0));
     var page = currentSectionPage;
     var start = page * PAGE_SIZE;
     var end = Math.min(allItems.length, start + PAGE_SIZE);
     var pageItems = allItems.slice(start, end);
+    var emptyText = "No hay títulos disponibles en esta categoría.";
+    if (shelf) {
+      var block = sectionShelfBlock(page);
+      var blockItems = shelf.blocks[block];
+      if (blockItems) {
+        var offset = start - (block - 1) * SHELF_BLOCK;
+        pageItems = blockItems.slice(offset, offset + PAGE_SIZE);
+        if (offset >= 2 * PAGE_SIZE && block * SHELF_BLOCK < shelf.total)
+          sectionShelfLoad(shelf, block + 1);
+      } else if (!shelf.failed[block]) {
+        if (shelf.total) pageItems = [];
+        emptyText = "Cargando títulos…";
+        sectionShelfLoad(shelf, block);
+      } else if (shelf.total) {
+        pageItems = [];
+        emptyText = "No se pudieron cargar estos títulos. Cambia de página para reintentar.";
+      }
+    }
 
     scr.innerHTML = "";
 
     // 1. Cabecera superior: Migas de pan estilo APK
     var breadcrumb = e("div", "section-breadcrumb", secTitle + " › " + activeTitle);
-    i(breadcrumb, 410, 30, 680, 54);
+    i(breadcrumb, 410, 30, 630, 54);
     scr.appendChild(breadcrumb);
 
     // Contador de páginas y títulos
-    var pageInfo = e(
-      "div",
-      "section-page-info",
-      (page + 1) + "/" + totalPages + " · " + allItems.length + " títulos"
-    );
-    i(pageInfo, 1100, 34, 250, 48);
+    var pageInfo = (sectionPageInfo = e("div", "section-page-info", ""));
+    sectionPageLabel();
+    i(pageInfo, 1050, 34, 300, 48);
     scr.appendChild(pageInfo);
 
     // Botones de paginación si hay más de 10 títulos (amplios y claros para control remoto)
@@ -6631,8 +6785,7 @@
       prevBtn = e("div", "section-page-btn focusable", "‹ Anterior");
       i(prevBtn, 1365, 30, 165, 54);
       prevBtn._activate = function () {
-        currentSectionPage--;
-        renderCatalogExplorer();
+        sectionTurnPage(-1);
       };
       scr.appendChild(prevBtn);
     }
@@ -6640,8 +6793,7 @@
       nextBtn = e("div", "section-page-btn focusable", "Siguiente ›");
       i(nextBtn, 1545, 30, 175, 54);
       nextBtn._activate = function () {
-        currentSectionPage++;
-        renderCatalogExplorer();
+        sectionTurnPage(1);
       };
       scr.appendChild(nextBtn);
     }
@@ -6713,7 +6865,7 @@
 
     var cardElements = [];
     if (!pageItems.length) {
-      var emptyMsg = e("div", "catalog-empty", "No hay títulos disponibles en esta categoría.");
+      var emptyMsg = e("div", "catalog-empty", emptyText);
       i(emptyMsg, 0, 100, 1400, 60);
       grid.appendChild(emptyMsg);
     } else {
@@ -6790,6 +6942,7 @@
         el._activate = function () {
           currentSectionCategory = el._catKey;
           currentSectionPage = 0;
+          sectionPendingInfo = null;
           renderCatalogExplorer();
         };
         el._onMove = function (dir) {
@@ -6847,6 +7000,7 @@
               rt(cardElements[idx + 1]);
               return !0;
             }
+            if (4 === col) rt(nextBtn || prevBtn || backBtn);
             return !0;
           }
           if ("up" === dir) {
@@ -6854,6 +7008,7 @@
               rt(cardElements[idx - 5]);
               return !0;
             }
+            if (sectionTurnPage(-1, 5 + col)) return !0;
             if (col >= 3) {
               if (nextBtn) { rt(nextBtn); return !0; }
               rt(backBtn);
@@ -6869,6 +7024,7 @@
               rt(cardElements[idx + 5]);
               return !0;
             }
+            sectionTurnPage(1, col);
             return !0;
           }
           return !1;
@@ -6922,16 +7078,36 @@
     }
 
     lt("section");
-    rt(cardElements[0] || catElements[activeCatIndex] || backBtn);
+    var target = cardElements[0];
+    if (wanted && "number" === typeof wanted.category) target = catElements[wanted.category];
+    else if (wanted && wanted.card)
+      target = cardElements[wanted.card] || cardElements[cardElements.length - 1];
+    rt(target || catElements[activeCatIndex] || backBtn);
     wt();
   }
 
   function closeSection() {
     sectionRequestId++;
+    sectionShelf = null;
     lt("home");
     var r = X.sectionReturn;
     if (r && at(r)) rt(r);
     else Ue[X.tab] && rt(Ue[X.tab]);
+  }
+
+  /* Acceso a todas las categorías al final de cada pestaña del inicio. */
+  function renderAllCategoriesCard(page, top, ctx) {
+    var card = e("div", "all-categories-card focusable");
+    i(card, 48, top, 620, 96);
+    card.appendChild(e("div", "all-categories-title", "Todas las categorías"));
+    card.appendChild(
+      e("div", "all-categories-count", ctx.categories.length + " categorías de " + ctx.sectionTitle)
+    );
+    card._activate = function () {
+      openCatalogSection(ctx.sectionTitle, [], null, ctx, ctx.categoryMap.All ? "All" : ctx.categories[0]);
+    };
+    page.appendChild(card);
+    return top + 96 + 40;
   }
 
   function ya(e, t, a, i) {
@@ -7063,14 +7239,25 @@
         secCategories.push(allKey);
       }
       secCategoryMap[allKey] = t;
-      secCategoryTitles[allKey] = "All";
+      secCategoryTitles[allKey] = "Todas";
+    }
+    /* El menú lateral ofrece todas las categorías del portal, también las que
+       no tienen fila en el inicio (allí hay un tope para cuidar la memoria). */
+    var secColumnIds = {},
+      portalColumns = sectionColumnsFor(i.portalRoot);
+    for (var pc = 0; pc < portalColumns.length; pc++) {
+      var pKey = portalColumns[pc].key;
+      if (secCategories.indexOf(pKey) === -1) secCategories.push(pKey);
+      secCategoryMap[pKey] || (secCategoryMap[pKey] = []);
+      secColumnIds[pKey] || (secColumnIds[pKey] = portalColumns[pc].id);
     }
 
     var sectionCtx = {
       sectionTitle: secTitle,
       categories: secCategories,
       categoryMap: secCategoryMap,
-      categoryTitles: secCategoryTitles
+      categoryTitles: secCategoryTitles,
+      columnIds: secColumnIds
     };
 
     if (i && i.sectionTitle === "Destacados" && Q && Q.history && Q.history.length) {
@@ -7112,6 +7299,7 @@
     if (!S) {
       u = ma(e, t, u, i.defaultTitle || "Catálogo");
     }
+    if (portalColumns.length) u = renderAllCategoriesCard(e, u, sectionCtx);
     return u;
   }
   function ba(e) {

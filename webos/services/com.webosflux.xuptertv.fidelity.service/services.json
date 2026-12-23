@@ -13,6 +13,7 @@
         { "name": "heartbeat", "public": false },
         { "name": "home", "public": false },
         { "name": "search", "public": false },
+        { "name": "shelf", "public": false },
         { "name": "detail", "public": false },
         { "name": "resolve", "public": false },
         { "name": "resolveSmooth", "public": false },

@@ -6899,3 +6899,30 @@ body.is-focused {
   background-color: #000000 !important;
 }
 
+/* Entry to every portal category at the end of each home tab */
+.all-categories-card {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 16px 28px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, .08);
+  border: 2px solid rgba(255, 255, 255, .14);
+  color: #ffffff;
+}
+.all-categories-title {
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+}
+.all-categories-count {
+  font-size: 20px;
+  line-height: 26px;
+  color: rgba(255, 255, 255, .65);
+}
+.all-categories-card.is-focused {
+  background: #e50914;
+  border-color: #ffffff;
+}
+.all-categories-card.is-focused .all-categories-count {
+  color: #ffffff;
+}
