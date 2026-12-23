@@ -3,7 +3,7 @@
   "name": "XuperTV",
   "minWebos": "1.0.0",
   "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.176/com.webosflux.xuptertv.fidelity_3.1.176_all.ipk",
-  "sha256": "9c3c26094b85e12f1f35790d3654d2e5d9eccec45067246ce118b6e0a8e69e0a",
+  "sha256": "b00c356420da631155b6944da9b648e19c7997d19405038780c6cfd63428d63c",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -36,9 +36,9 @@
     "3.1.173": "9e7686ff1664efd9eafdcdb3aa3594329833e2f7dceb73908b902bd4fbbc9668",
     "3.1.174": "be50f3a75a2a278dcb66eb8929e0dbb51c3484d2e4a3545902f81ed1df589e4c",
     "3.1.175": "5b219648e06565cbe0d821936c7ae969c9db17e3e229bd88ec5550c3d0b83672",
-    "3.1.176": "4134c8734f5a1c61569fc14ab1f4ee6e89e80e3ed12a51400ff1b06bd9f16276"
+    "3.1.176": "719cd992e744be0f1d6425ee4042ca051d5887a560ee01c7642b73eb18191969"
   },
-  "changelog": "v3.1.176: Si activas o desactivas Modo Fluido en la ficha con el título en pausa, ahora sí se aplica al darle Reproducir y sigue en el mismo minuto.",
+  "changelog": "v3.1.176: Si activas o desactivas Modo Fluido en la ficha con el título en pausa, ahora sí se aplica al darle Reproducir y sigue en el mismo minuto. En Modo Normal, si el televisor salta a otro minuto después de una pausa, la app vuelve a donde estabas.",
   "releaseDate": "2026-12-23",
   "releasedAt": "2026-12-23T00:00:00Z"
 }

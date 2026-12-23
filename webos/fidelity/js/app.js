@@ -14737,6 +14737,56 @@
   function Lr() {
     Sr && (clearTimeout(Sr), (Sr = null));
   }
+  /* En Modo Normal el televisor decide solo dónde retoma tras una pausa y
+     algunos caen minutos antes o después. Se compara con el minuto de la pausa
+     y, si saltó sin que el espectador lo pidiera, se vuelve una sola vez. */
+  var vodPausedAt = 0,
+    vodPausedUrl = "",
+    vodJumpTimer = null;
+  function stopVodJumpWatch() {
+    vodJumpTimer && clearInterval(vodJumpTimer);
+    vodJumpTimer = null;
+    vodPausedAt = 0;
+  }
+  function markVodPause() {
+    stopVodJumpWatch();
+    if ("vod" !== X.playerMode || br || !xe) return;
+    vodPausedAt = xe.currentTime || 0;
+    vodPausedUrl = gr;
+  }
+  function watchVodJump() {
+    var good = vodPausedAt,
+      url = vodPausedUrl,
+      began = Date.now(),
+      goodAt = began,
+      off = 0;
+    stopVodJumpWatch();
+    if (!(good > 3) || "vod" !== X.playerMode || br || gr !== url) return;
+    vodJumpTimer = setInterval(function () {
+      var now = Date.now(),
+        cur;
+      if (
+        !xe || gr !== url || "player" !== X.screen || "vod" !== X.playerMode ||
+        now - began > 12e4
+      )
+        return stopVodJumpWatch();
+      if (xe.paused || xe.seeking || xe.readyState < 2) return;
+      cur = xe.currentTime || 0;
+      if (cur >= good - 8 && cur <= good + (now - goodAt) / 1e3 + 8) {
+        good = cur;
+        goodAt = now;
+        off = 0;
+        return;
+      }
+      if (++off < 2) return;
+      stopVodJumpWatch();
+      logVod("saltó al seguir", "estaba en " + ai(Math.floor(good)));
+      jr("Volviendo a " + ai(Math.floor(good)) + "…");
+      try {
+        xe.currentTime = good;
+      } catch (e) { }
+    }, 1e3);
+  }
   function Mr() {
     if (!xe) return;
     if (wr && br && "vod" === X.playerMode) {
@@ -14776,6 +14826,7 @@
       var a = base + "?start=" + at;
       return (Xi && (a += "&a=" + Xi), jr("Reanudando vídeo…"), void Gr(a));
     }
+    watchVodJump();
     try {
       var i = xe.play();
       i && i.catch && i.catch(function () { });
@@ -14837,6 +14888,7 @@
           (qr = setTimeout(Nr, 12e3)));
         return;
       }
+      stopVodJumpWatch();
       var n = (xe.currentTime || 0) + Ir;
       Ir = 0;
       var r = xe.duration || 0;
@@ -15623,7 +15675,8 @@
             } catch (e) { }
             return;
           }
-          (ri(),
+          (markVodPause(),
+            ri(),
             si("pause"),
             br && (wr = !0));
         }),
