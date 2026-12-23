@@ -224,6 +224,59 @@ test('sectionColumnsFor merges every portal category once and maps "All"', funct
   assert.equal(box.sectionColumnsFor('kids').length, 0);
 });
 
+test('a theme is browsed in full through the portal search', function () {
+  var app = setup();
+  var ctx = context();
+  ctx.categories.push('Navidad');
+  ctx.categoryMap.Navidad = [];
+  ctx.columnIds.Navidad = 'q:navidad';
+  app.openCatalogSection('Navidad', [], null, ctx, 'Navidad');
+  assert.equal(app.requests[0].method, 'search');
+  assert.equal(JSON.stringify(app.requests[0].params), '{"value":"navidad","pageNum":1}');
+  app.answer(0, 50, 355);
+  assert.equal(app.info(), '1/36 · 355 títulos');
+  app.sectionTurnPage(1);
+  app.sectionTurnPage(1);
+  assert.equal(app.requests[1].params.pageNum, 2);
+});
+
+test('themes use one word because the portal search matches any word', function () {
+  var box = {};
+  vm.createContext(box);
+  vm.runInContext(between(appSource, '  function sectionThemesFor(', '  function sectionColumnsFor('), box);
+  ['featured', 'movies', 'series', 'kids', 'anime', 'novels'].forEach(function (root) {
+    box.sectionThemesFor(root).forEach(function (theme) {
+      assert.ok(/^\S+$/.test(theme.query), theme.query);
+      assert.ok(theme.key);
+    });
+  });
+  assert.equal(box.sectionThemesFor('movies')[0].query, 'navidad');
+  assert.ok(!box.sectionThemesFor('kids').some(function (t) { return /zombi|vampiro|bruja|fantasma/.test(t.query); }));
+});
+
+test('service: a cached search keeps the total', function () {
+  var box = {
+    searchCache: {}, SEARCH_TTL: 60000, moviezone: null, calls: 0,
+    trim: function (v) { return String(v || '').trim(); },
+    pruneCache: function () {}, remember: function () {},
+    ensureSession: function (cb) { cb(null); },
+    itemFromAsset: function (asset) { return { id: asset.contentId }; },
+    call: function (endpoint, body, cb) {
+      box.calls++;
+      cb(null, { totalSize: 355, searchItemList: [{ itemList: [{ contentId: 'a' }] }] });
+    }
+  };
+  vm.createContext(box);
+  var at = magisSource.indexOf('function search(');
+  var next = magisSource.indexOf('\nfunction ', at + 10);
+  vm.runInContext(magisSource.slice(at, next), box);
+  var totals = [];
+  box.search('navidad', 1, function (err, data) { totals.push(data.total); });
+  box.search('navidad', 1, function (err, data) { totals.push(data.total); });
+  assert.equal(box.calls, 1);
+  assert.equal(totals.join(), '355,355');
+});
+
 test('service: columns keep only named categories with titles', function () {
   var box = { text: function (v) { return v ? String(v) : ''; } };
   vm.createContext(box);

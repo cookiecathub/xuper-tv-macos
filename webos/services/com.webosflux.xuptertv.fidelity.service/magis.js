@@ -1733,7 +1733,7 @@ function search(e, r, t) {
     cacheKey = n.toLowerCase() + ":p" + page,
     s = searchCache[cacheKey];
   if (s && Date.now() - s.at < SEARCH_TTL)
-    return t(null, { items: s.items, cached: !0 });
+    return t(null, { items: s.items, total: s.total, cached: !0 });
   var tryFallback = function (errOrig) {
     if (moviezone) {
       return moviezone.search(n, page, function (mzErr, mzData) {
@@ -1778,12 +1778,12 @@ function search(e, r, t) {
               console.log("[magis] portal sin resultados, usando búsqueda MovieZone para " + n);
               return t(null, mzData);
             }
-            searchCache[cacheKey] = { at: Date.now(), items: a };
+            searchCache[cacheKey] = { at: Date.now(), items: a, total: rResp && rResp.totalSize };
             pruneCache(searchCache, 16, SEARCH_TTL);
             t(null, { items: a, total: rResp && rResp.totalSize, cached: !1 });
           });
         }
-        ((searchCache[cacheKey] = { at: Date.now(), items: a }),
+        ((searchCache[cacheKey] = { at: Date.now(), items: a, total: rResp && rResp.totalSize }),
           pruneCache(searchCache, 16, SEARCH_TTL),
           t(null, { items: a, total: rResp && rResp.totalSize, cached: !1 }));
       }

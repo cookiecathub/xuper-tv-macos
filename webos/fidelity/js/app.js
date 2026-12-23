@@ -6534,6 +6534,38 @@
       };
     next();
   }
+  /* Temas que el portal no publica como categoría (o solo como una selección de
+     10 títulos) y que su buscador sí reúne. La búsqueda coincide con cualquiera
+     de las palabras, así que cada tema usa una sola: "james bond" traería a
+     todos los James. En Infantil solo van marcas, para no mezclar contenido
+     adulto. */
+  function sectionThemesFor(root) {
+    var general = [
+        "Navidad:navidad", "Halloween:halloween", "Zombis:zombie", "Vampiros:vampiro",
+        "Brujas:bruja", "Fantasmas:fantasma", "Monstruos:monstruo", "Tiburones:tiburón",
+        "Dinosaurios:dinosaurio", "Robots:robot", "Ninjas:ninja", "Samuráis:samurai",
+        "Marvel:marvel", "Batman:batman", "Superman:superman", "Spider-Man:spider",
+        "Transformers:transformers", "Godzilla:godzilla", "Bodas:boda", "Verano:verano",
+        "Perros:perro", "Gatos:gato"
+      ],
+      themes = {
+        featured: general,
+        movies: general,
+        series: general.concat(["Narcos:narco", "Cocina:cocina"]),
+        kids: [
+          "Disney:disney", "Mickey:mickey", "Barbie:barbie", "LEGO:lego",
+          "Scooby-Doo:scooby", "Pokémon:pokemon", "Transformers:transformers"
+        ],
+        anime: ["Pokémon:pokemon", "Naruto:naruto", "Ninjas:ninja", "Samuráis:samurai"]
+      },
+      list = themes[root] || [],
+      out = [];
+    for (var n = 0; n < list.length; n++) {
+      var pair = list[n].split(":");
+      out.push({ key: pair[0], query: pair[1] });
+    }
+    return out;
+  }
   /* Categorías del portal de una pestaña. "All", "Todas" y "Todos" son la misma
      lista. Novelas no existe como pestaña del portal: usa las de Series. */
   function sectionColumnsFor(root) {
@@ -6581,7 +6613,8 @@
   function sectionShelfLoad(shelf, block) {
     if (shelf.blocks[block] || shelf.loading[block]) return;
     shelf.loading[block] = !0;
-    P("shelf", { columnId: shelf.id, pageNum: block }, function (err, res) {
+    var theme = 0 === String(shelf.id).indexOf("q:") ? String(shelf.id).slice(2) : "";
+    P(theme ? "search" : "shelf", theme ? { value: theme, pageNum: block } : { columnId: shelf.id, pageNum: block }, function (err, res) {
       delete shelf.loading[block];
       if (sectionShelf !== shelf) return;
       var list = !err && res && !1 !== res.returnValue ? res.items : null,
@@ -7250,6 +7283,13 @@
       if (secCategories.indexOf(pKey) === -1) secCategories.push(pKey);
       secCategoryMap[pKey] || (secCategoryMap[pKey] = []);
       secColumnIds[pKey] || (secColumnIds[pKey] = portalColumns[pc].id);
+    }
+    var themes = portalColumns.length ? sectionThemesFor(i.portalRoot) : [];
+    for (var th = 0; th < themes.length; th++) {
+      if (secCategories.indexOf(themes[th].key) !== -1) continue;
+      secCategories.push(themes[th].key);
+      secCategoryMap[themes[th].key] = [];
+      secColumnIds[themes[th].key] = "q:" + themes[th].query;
     }
 
     var sectionCtx = {
