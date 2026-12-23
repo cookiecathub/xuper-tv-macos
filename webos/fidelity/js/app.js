@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.175";
+  var APP_VERSION = "3.1.176";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -7865,7 +7865,8 @@
     );
     (M.appendChild(E),
       (M._activate = function () {
-        (Tn(n, "smooth" !== X.streamMode),
+        ((detailModeItem = n),
+          Tn(n, "smooth" !== X.streamMode),
           (E.textContent =
             "smooth" === X.streamMode ? "Fluido: Sí" : "Fluido: No"));
       }),
@@ -14736,6 +14737,56 @@
   function Lr() {
     Sr && (clearTimeout(Sr), (Sr = null));
   }
+  /* En Modo Normal el televisor decide solo dónde retoma tras una pausa y
+     algunos caen minutos antes o después. Se compara con el minuto de la pausa
+     y, si saltó sin que el espectador lo pidiera, se vuelve una sola vez. */
+  var vodPausedAt = 0,
+    vodPausedUrl = "",
+    vodJumpTimer = null;
+  function stopVodJumpWatch() {
+    vodJumpTimer && clearInterval(vodJumpTimer);
+    vodJumpTimer = null;
+    vodPausedAt = 0;
+  }
+  function markVodPause() {
+    stopVodJumpWatch();
+    if ("vod" !== X.playerMode || br || !xe) return;
+    vodPausedAt = xe.currentTime || 0;
+    vodPausedUrl = gr;
+  }
+  function watchVodJump() {
+    var good = vodPausedAt,
+      url = vodPausedUrl,
+      began = Date.now(),
+      goodAt = began,
+      off = 0;
+    stopVodJumpWatch();
+    if (!(good > 3) || "vod" !== X.playerMode || br || gr !== url) return;
+    vodJumpTimer = setInterval(function () {
+      var now = Date.now(),
+        cur;
+      if (
+        !xe || gr !== url || "player" !== X.screen || "vod" !== X.playerMode ||
+        now - began > 12e4
+      )
+        return stopVodJumpWatch();
+      if (xe.paused || xe.seeking || xe.readyState < 2) return;
+      cur = xe.currentTime || 0;
+      if (cur >= good - 8 && cur <= good + (now - goodAt) / 1e3 + 8) {
+        good = cur;
+        goodAt = now;
+        off = 0;
+        return;
+      }
+      if (++off < 2) return;
+      stopVodJumpWatch();
+      logVod("saltó al seguir", "estaba en " + ai(Math.floor(good)));
+      jr("Volviendo a " + ai(Math.floor(good)) + "…");
+      try {
+        xe.currentTime = good;
+      } catch (e) { }
+    }, 1e3);
+  }
   function Mr() {
     if (!xe) return;
     if (wr && br && "vod" === X.playerMode) {
@@ -14775,6 +14826,7 @@
       var a = base + "?start=" + at;
       return (Xi && (a += "&a=" + Xi), jr("Reanudando vídeo…"), void Gr(a));
     }
+    watchVodJump();
     try {
       var i = xe.play();
       i && i.catch && i.catch(function () { });
@@ -14836,6 +14888,7 @@
           (qr = setTimeout(Nr, 12e3)));
         return;
       }
+      stopVodJumpWatch();
       var n = (xe.currentTime || 0) + Ir;
       Ir = 0;
       var r = xe.duration || 0;
@@ -15622,7 +15675,8 @@
             } catch (e) { }
             return;
           }
-          (ri(),
+          (markVodPause(),
+            ri(),
             si("pause"),
             br && (wr = !0));
         }),
@@ -16393,6 +16447,8 @@
       }
     }
   }
+  /* Título al que se le cambió el modo desde su ficha. */
+  var detailModeItem = null;
   function Kr(e, a) {
     Ce || lr();
     if (X.channelsOpen || (Se && Se.classList.contains("is-active"))) {
@@ -16420,6 +16476,14 @@
       a && (X.playerEpisode = a),
       e && xn(e),
       (X.playerReturn = { screen: "detail", focus: X.focus }));
+    /* El video en pausa sigue en el modo con el que se abrió. Solo cuenta un
+       cambio hecho a mano: una caída automática a Normal no se deshace. */
+    var switchMode =
+      n &&
+      !!e &&
+      detailModeItem === e &&
+      kr(gr) !== ("smooth" === X.streamMode);
+    detailModeItem = null;
     var r = t("screen-player"),
       o = t("screen-detail");
     (r && (r.classList.remove("is-mini"), r.classList.add("is-active")),
@@ -16429,7 +16493,9 @@
       ao(),
       rt(Ce),
       vi(),
-      n
+      switchMode
+        ? sr()
+        : n
         ? X.streamError ||
           (Dr(),
             jr(""),
