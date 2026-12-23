@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.172";
+  var APP_VERSION = "3.1.173";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -6154,7 +6154,8 @@
        externa), no crear tarjeta redundante "··· Ver mas" que repita los mismos titulos.
        El retorno al primer elemento del riel se mantiene fluido estilo Netflix. */
     var MAX_RAIL = 10,
-      hasMore = a.length > MAX_RAIL || !!(sectionInfo && sectionInfo.query),
+      moreKey = (sectionContext && sectionContext.moreKeys && sectionContext.moreKeys[categoryKey]) || "",
+      hasMore = a.length > MAX_RAIL || !!moreKey || !!(sectionInfo && sectionInfo.query),
       total = Math.min(a.length, MAX_RAIL) + (hasMore ? 1 : 0),
       revealRailCard = function (rail, card) {
         if (!card) return;
@@ -6221,11 +6222,11 @@
           e(
             "div",
             "see-more-count",
-            sectionInfo && sectionInfo.query ? "Explorar catálogo" : a.length + " títulos"
+            moreKey || (sectionInfo && sectionInfo.query) ? "Explorar catálogo" : a.length + " títulos"
           )
         ),
         (moreCard._activate = function () {
-          openCatalogSection(r, a, sectionInfo, sectionContext, categoryKey);
+          openCatalogSection(r, a, sectionInfo, sectionContext, moreKey || categoryKey);
         }),
         (moreCard._onMove = railMove(l, d)),
         (moreCard._onFocus = function () {
@@ -6478,7 +6479,7 @@
     sectionRequestId = 0;
   function sectionInfoFor(title, source) {
     var text = o(String(source || "") + " " + String(title || "")),
-      hit = /disney|netflix|hbo|prime|apple|paramount|hulu/.exec(text),
+      hit = /disney|netflix|hbo|prime(?!time)|apple|paramount|hulu/.exec(text),
       year = /\b20[0-9][0-9]\b/.exec(text),
       scope = /serie|series/.test(text)
         ? "series"
@@ -6534,6 +6535,38 @@
       };
     next();
   }
+  /* Temas que el portal no publica como categoría (o solo como una selección de
+     10 títulos) y que su buscador sí reúne. La búsqueda coincide con cualquiera
+     de las palabras, así que cada tema usa una sola: "james bond" traería a
+     todos los James. En Infantil solo van marcas, para no mezclar contenido
+     adulto. */
+  function sectionThemesFor(root) {
+    var general = [
+        "Navidad:navidad", "Halloween:halloween", "Zombis:zombie", "Vampiros:vampiro",
+        "Brujas:bruja", "Fantasmas:fantasma", "Monstruos:monstruo", "Tiburones:tiburón",
+        "Dinosaurios:dinosaurio", "Robots:robot", "Ninjas:ninja", "Samuráis:samurai",
+        "Marvel:marvel", "Batman:batman", "Superman:superman", "Spider-Man:spider",
+        "Transformers:transformers", "Godzilla:godzilla", "Bodas:boda", "Verano:verano",
+        "Perros:perro", "Gatos:gato"
+      ],
+      themes = {
+        featured: general,
+        movies: general,
+        series: general.concat(["Narcos:narco", "Cocina:cocina"]),
+        kids: [
+          "Disney:disney", "Mickey:mickey", "Barbie:barbie", "LEGO:lego",
+          "Scooby-Doo:scooby", "Pokémon:pokemon", "Transformers:transformers"
+        ],
+        anime: ["Pokémon:pokemon", "Naruto:naruto", "Ninjas:ninja", "Samuráis:samurai"]
+      },
+      list = themes[root] || [],
+      out = [];
+    for (var n = 0; n < list.length; n++) {
+      var pair = list[n].split(":");
+      out.push({ key: pair[0], query: pair[1] });
+    }
+    return out;
+  }
   /* Categorías del portal de una pestaña. "All", "Todas" y "Todos" son la misma
      lista. Novelas no existe como pestaña del portal: usa las de Series. */
   function sectionColumnsFor(root) {
@@ -6545,6 +6578,39 @@
         id: list[c].id,
         key: /^(all|todas|todos)$/i.test(list[c].name) ? "All" : list[c].name
       });
+    }
+    return out;
+  }
+  /* Filas del inicio que tienen más títulos en el portal, y qué lista abre su
+     tarjeta "Ver más". El portal no informa el total en el inicio: una muestra
+     de menos de 10 ya está completa, y las selecciones editoriales ("El anciano
+     volvió") tienen justo 10, así que solo cuentan las categorías conocidas. */
+  var SECTION_FULL_ROW = /^(\d{4}( pel[ií]culas teatrales)?|.+ (movie|series)|.*top15.*|tr[aá]iler|telenovelas|serie turqu[ií]a|drama|drama coreano|crimen|horror|acci[oó]n|comedia|familia|en familia|fant[aá]stico|historia|misterio|rom[aá]ntico|suspenso|guerra|occidental|ciencia ficci[oó]n|biograf[ií]a|documental|aventuras|reality-tv|nativo|ni[nñ]os|(pel[ií]cula|serie) de (anime|animaci[oó]n)|anime .+|animaci[oó]n cl[aá]sica)$/;
+  function sectionRowTargets(root, rows) {
+    var out = { more: {}, columnIds: {} },
+      themes = sectionThemesFor(root),
+      own = "novels" === root ? "series" : root,
+      /* Infantil no abre listas de otras pestañas: traerían títulos de adultos. */
+      roots = "kids" === root ? [own] : [own].concat(h);
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r],
+        name = o(row),
+        column = null,
+        n, c, list;
+      for (n = 0; n < roots.length && !column; n++) {
+        list = xPortalColumns[roots[n]] || [];
+        for (c = 0; c < list.length && !column; c++) if (list[c].name === row) column = list[c];
+      }
+      if (column && column.sample >= 10 && SECTION_FULL_ROW.test(name)) {
+        out.more[row] = row;
+        out.columnIds[row] = column.id;
+        continue;
+      }
+      for (n = 0; n < themes.length; n++)
+        if (name.indexOf(o(themes[n].query)) !== -1) {
+          out.more[row] = themes[n].key;
+          break;
+        }
     }
     return out;
   }
@@ -6581,7 +6647,8 @@
   function sectionShelfLoad(shelf, block) {
     if (shelf.blocks[block] || shelf.loading[block]) return;
     shelf.loading[block] = !0;
-    P("shelf", { columnId: shelf.id, pageNum: block }, function (err, res) {
+    var theme = 0 === String(shelf.id).indexOf("q:") ? String(shelf.id).slice(2) : "";
+    P(theme ? "search" : "shelf", theme ? { value: theme, pageNum: block } : { columnId: shelf.id, pageNum: block }, function (err, res) {
       delete shelf.loading[block];
       if (sectionShelf !== shelf) return;
       var list = !err && res && !1 !== res.returnValue ? res.items : null,
@@ -7251,13 +7318,24 @@
       secCategoryMap[pKey] || (secCategoryMap[pKey] = []);
       secColumnIds[pKey] || (secColumnIds[pKey] = portalColumns[pc].id);
     }
+    var rowTargets = portalColumns.length ? sectionRowTargets(i.portalRoot, y) : { more: {}, columnIds: {} };
+    for (var rowKey in rowTargets.columnIds)
+      secColumnIds[rowKey] || (secColumnIds[rowKey] = rowTargets.columnIds[rowKey]);
+    var themes = portalColumns.length ? sectionThemesFor(i.portalRoot) : [];
+    for (var th = 0; th < themes.length; th++) {
+      if (secCategories.indexOf(themes[th].key) !== -1) continue;
+      secCategories.push(themes[th].key);
+      secCategoryMap[themes[th].key] = [];
+      secColumnIds[themes[th].key] = "q:" + themes[th].query;
+    }
 
     var sectionCtx = {
       sectionTitle: secTitle,
       categories: secCategories,
       categoryMap: secCategoryMap,
       categoryTitles: secCategoryTitles,
-      columnIds: secColumnIds
+      columnIds: secColumnIds,
+      moreKeys: rowTargets.more
     };
 
     if (i && i.sectionTitle === "Destacados" && Q && Q.history && Q.history.length) {

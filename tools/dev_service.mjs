@@ -43,7 +43,7 @@ const server = http.createServer((req, res) => {
   if (u.pathname === "/ping") return json(res, 200, { returnValue: true, port: PORT, proxy: proxy.port() });
   if (u.pathname === "/home") return magis.home(u.searchParams.get("root") || "movies", done);
   if (u.pathname === "/shelf") return magis.shelf(u.searchParams.get("columnId"), u.searchParams.get("pageNum"), done);
-  if (u.pathname === "/search") return magis.search(u.searchParams.get("value") || "", done);
+  if (u.pathname === "/search") return magis.search(u.searchParams.get("value") || "", u.searchParams.get("pageNum") || 1, done);
   if (u.pathname === "/detail") {
     return magis.detail(u.searchParams.get("contentId") || u.searchParams.get("id") || "", done);
   }
