@@ -4699,11 +4699,12 @@
               if (!o) {
                 fails = 0;
                 var isFirstPage = 1 === n,
-                  isLastPage = !(s && s.hasMore && l.length);
+                  isLastPage = !(s && s.hasMore && l.length),
+                  restored = !1;
                 ((Et = !0),
                   !liveChannelRestored &&
                   restoreLiveChannel() &&
-                  (liveChannelRestored = !0),
+                  (restored = liveChannelRestored = !0),
                   X.channel >= F.length && (X.channel = 0),
                   (isFirstPage || isLastPage) &&
                   (Qt(liveFavoritesOnly),
@@ -4711,7 +4712,9 @@
                   F[X.channel] && ae && (ae.textContent = F[X.channel].name),
                   "player" === X.screen && "live" === X.playerMode
                     ? ((isFirstPage || isLastPage) && ao())
-                    : isFirstPage && Wt(F[X.channel]));
+                    /* El último canal visto puede llegar en otra página: la
+                       vista previa cambia junto con el nombre. */
+                    : (isFirstPage || restored) && Wt(F[X.channel]));
               }
               if (
                 (r ||
@@ -4959,6 +4962,8 @@
     }
   }
   function Kt(e, t) {
+    /* Lo que elige el espectador manda sobre el último canal guardado. */
+    liveChannelRestored = !0;
     (e < 0 && (e = 0), e > F.length - 1 && (e = F.length - 1), (X.channel = e));
     "home" === X.screen && 0 === X.tab && Qt(liveFavoritesOnly, e);
     for (var a = 0; a < Fe.length; a++)
