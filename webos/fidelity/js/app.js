@@ -7704,7 +7704,9 @@
       dn(e),
       _n(),
       xn(e),
-      Mn(e),
+      Mn(e, function () {
+        X.detail === e && showDetailQuality(e);
+      }),
       Ca(e),
       lt("detail"),
       Ce || lr());
@@ -7724,6 +7726,17 @@
         }));
   }
   window.openMovieDetail = ba;
+  /* Calidad real del título; sin dato todavía no se muestra ninguna. */
+  function showDetailQuality(item) {
+    var meta = oe && oe.querySelector(".detail-meta"),
+      info = un[Ln(item)],
+      best = trackHeights(info && info.tracks)[0];
+    if (!meta || !best || meta.querySelector(".detail-badge-quality")) return;
+    meta.insertBefore(
+      e("span", "detail-badge detail-badge-quality", heightLabel(best)),
+      meta.querySelector(".detail-badge-country")
+    );
+  }
   /* El portal separa países y nombres con comas sin espacio. */
   function spacedList(value) {
     return String(value || "").replace(/\s*,\s*/g, ", ");
@@ -7911,8 +7924,6 @@
       dBadge.innerHTML = '<span class="detail-badge-icon">' + clockSvg() + '</span> ' + metaDur;
       metaWrap.appendChild(dBadge);
     }
-    var qBadge = e("span", "detail-badge detail-badge-quality", "4K UHD");
-    metaWrap.appendChild(qBadge);
     if (n.country && "—" !== n.country) {
       metaWrap.appendChild(e("span", "detail-badge detail-badge-country", spacedList(n.country)));
     }
@@ -7936,9 +7947,11 @@
         n.updateCount || n.volumeCount || (n.episodes ? n.episodes.length : 0);
       v && metaWrap.insertBefore(
         e("span", "detail-badge detail-badge-season", "Temporada " + c + " · " + v + (1 === Number(v) ? " episodio" : " episodios")),
-        qBadge
+        metaWrap.querySelector(".detail-badge-country")
       );
     }
+
+    showDetailQuality(n);
 
     var f = e("div", "detail-genres");
     for (var h = 0; h < (n.genres || []).length; h++) {
@@ -12997,9 +13010,7 @@
       return;
     }
     vodResumeSeekTries++;
-    try {
-      xe.currentTime = vodResumeSeekAt;
-    } catch (e) { }
+    seekVod(vodResumeSeekAt);
   }
   function sameEpisode(a, b) {
     if (!a) return true;
@@ -13425,6 +13436,20 @@
       xFocusRestore(Pi, focused);
     }
   }
+  /* Resoluciones que ofrece de verdad un título, sin repetir y de mayor a menor. */
+  function trackHeights(tracks) {
+    var out = [];
+    for (var k = 0; tracks && k < tracks.length; k++) {
+      var h = Number(tracks[k] && tracks[k].height) || 0;
+      h && out.indexOf(h) < 0 && out.push(h);
+    }
+    return out.sort(function (a, b) {
+      return b - a;
+    });
+  }
+  function heightLabel(h) {
+    return h >= 2000 ? "4K" : h + "p";
+  }
   function refreshQualityOptions() {
     if (!ZiOptsQuality) return;
     var focused = xFocusIndex(ZiOptsQuality);
@@ -13433,43 +13458,21 @@
       mi = un[Ln(bn())],
       tracks = (mi && mi.tracks) || (info && info.availableTracks) || [],
       uhd = xUhdPanel(),
-      heights = [],
-      seen = {},
-      k,
-      h;
-    for (k = 0; k < tracks.length; k++) {
-      h = Number(tracks[k] && tracks[k].height) || 0;
-      if (!h) continue;
-      if (!uhd && h >= 2000) continue;
-      if (seen[h]) continue;
-      seen[h] = !0;
-      heights.push(h);
-    }
-    if (!seen[1080]) {
-      seen[1080] = !0;
-      heights.push(1080);
-    }
-    if (!seen[720]) {
-      seen[720] = !0;
-      heights.push(720);
-    }
-    heights.sort(function (a, b) {
-      return b - a;
-    });
+      heights = trackHeights(tracks).filter(function (h) {
+        return uhd || h < 2000;
+      }),
+      known = heights.length > 0,
+      only = 1 === heights.length ? heightLabel(heights[0]) : "",
+      k;
+    known || (heights = [1080, 720]);
     var cur = X.playback.quality || "auto",
       opts = [{ label: "Automática", value: "auto" }];
     for (k = 0; k < heights.length; k++)
-      opts.push({
-        label: heights[k] >= 2000 ? "4K" : heights[k] + "p",
-        value: String(heights[k]),
-      });
+      opts.push({ label: heightLabel(heights[k]), value: String(heights[k]) });
     var hasCur = !1;
     for (k = 0; k < opts.length; k++) if (opts[k].value === cur) hasCur = !0;
-    if (!hasCur)
-      opts.push({
-        label: /^\d+$/.test(cur) ? (/^(?:2160|2000)$/.test(cur) ? "4K" : cur + "p") : cur,
-        value: cur,
-      });
+    /* La preferencia guardada puede no existir en este título. */
+    if (!hasCur) cur = "auto";
     for (k = 0; k < opts.length; k++)
       (function (opt) {
         var b = e("button", "dps-btn focusable", opt.label);
@@ -13477,9 +13480,10 @@
           opt.value === cur && b.classList.add("is-selected"),
           (b._activate = function () {
             ((X.playback.quality = opt.value), (X.trackIndex = 0), Y(), ir());
-            "player" === X.screen &&
-              "vod" === X.playerMode &&
-              (jr("Cambiando calidad a " + opt.label + "…"), sr());
+            if ("player" !== X.screen || "vod" !== X.playerMode) return;
+            if (only) return Yt("Este título solo está en " + only);
+            jr("Cambiando calidad a " + opt.label + "…");
+            sr();
           }),
           ZiOptsQuality.appendChild(b));
       })(opts[k]);
@@ -13834,10 +13838,7 @@
                 Xi ? "a=" + Xi : ""
               );
               Gr(a);
-            } else if ((Gr(t), e > 0))
-              try {
-                xe.currentTime = e;
-              } catch (e) { }
+            } else if ((Gr(t), e > 0)) seekVod(e);
           } else X.streamError || jr("Sin fuente de reproducción");
         }));
     }
@@ -15035,10 +15036,65 @@
       stopVodJumpWatch();
       logVod("saltó al seguir", "estaba en " + ai(Math.floor(good)));
       jr("Volviendo a " + ai(Math.floor(good)) + "…");
-      try {
-        xe.currentTime = good;
-      } catch (e) { }
+      seekVod(good);
     }, 1e3);
+  }
+  /* En Modo Normal el televisor ubica cada salto por estimación y puede caer
+     lejos (en webOS 26 se midieron de 23 a 45 s de más). Informa primero el
+     minuto pedido y enseguida el real: con esa diferencia se pide una sola vez
+     más el lugar correcto. */
+  var vodSeekTimer = null;
+  function stopVodSeekCheck() {
+    vodSeekTimer && clearInterval(vodSeekTimer);
+    vodSeekTimer = null;
+  }
+  function seekVod(target) {
+    stopVodSeekCheck();
+    if (!xe) return;
+    try {
+      xe.currentTime = target;
+    } catch (e) { }
+    if (!(target > 3) || br || "vod" !== X.playerMode) return;
+    var url = gr,
+      began = Date.now(),
+      last = -1,
+      lastAt = 0,
+      played = 0,
+      steady = 0;
+    vodSeekTimer = setInterval(function () {
+      var now = Date.now(),
+        cur,
+        step,
+        off;
+      if (!xe || gr !== url || "player" !== X.screen || "vod" !== X.playerMode)
+        return stopVodSeekCheck();
+      if (xe.paused) {
+        began = now;
+        last = -1;
+        return;
+      }
+      if (now - began > 6e4) return stopVodSeekCheck();
+      if (xe.seeking || xe.readyState < 2) {
+        last = -1;
+        return;
+      }
+      cur = xe.currentTime || 0;
+      step = cur - last;
+      if (last >= 0 && step > 0 && step < (now - lastAt) / 1e3 + 1) {
+        played += step;
+        steady++;
+      } else steady = 0;
+      last = cur;
+      lastAt = now;
+      if (steady < 2) return;
+      stopVodSeekCheck();
+      off = cur - target - played;
+      if (Math.abs(off) < 8 || Math.abs(off) > 120) return;
+      logVod("salto corregido", (off > 0 ? "+" : "") + Math.round(off) + " s");
+      try {
+        xe.currentTime = Math.max(1, target - off);
+      } catch (e) { }
+    }, 500);
   }
   function Mr() {
     if (!xe) return;
@@ -15146,9 +15202,7 @@
       Ir = 0;
       var r = xe.duration || 0;
       (n < 0 && (n = 0), r > 0 && n > r - 1 && (n = r - 1));
-      try {
-        xe.currentTime = n;
-      } catch (e) { }
+      seekVod(n);
     } else Ir = 0;
   }
   function li(e) {
@@ -15821,10 +15875,8 @@
             setResumePosition(0, null);
             if (resumeAt > 3) {
               vodResumeSeekAt = resumeAt;
-              try {
-                xe.currentTime = resumeAt;
-                jr("Reanudando desde " + ai(resumeAt) + "…");
-              } catch (e) { }
+              seekVod(resumeAt);
+              jr("Reanudando desde " + ai(resumeAt) + "…");
             }
           }
           if ("vod" === X.playerMode) {
