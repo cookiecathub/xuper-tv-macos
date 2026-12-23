@@ -7005,3 +7005,70 @@ body.is-focused {
 .dg-reason.is-focused {
   background: #e50914;
 }
+
+/* Aviso de capítulos nuevos */
+.alerts-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1000px;
+  padding: 40px 48px;
+  box-sizing: border-box;
+  background: #181818;
+  border-radius: 14px;
+  -webkit-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+}
+.alerts-title {
+  margin-bottom: 24px;
+  font-size: 40px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.alerts-row {
+  position: relative;
+  height: 132px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  background: #262626;
+  border-radius: 10px;
+}
+.alerts-row.is-focused {
+  background: #e50914;
+}
+.alerts-poster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92px;
+  height: 132px;
+  object-fit: cover;
+}
+.alerts-name,
+.alerts-text {
+  position: absolute;
+  left: 120px;
+  right: 24px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.alerts-name {
+  top: 28px;
+  font-size: 30px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.alerts-text {
+  top: 74px;
+  font-size: 24px;
+  color: rgba(255, 255, 255, .8);
+}
+.alerts-more {
+  margin: 4px 0 12px;
+  font-size: 22px;
+  color: rgba(255, 255, 255, .6);
+}
+.alerts-close {
+  margin-top: 12px;
+}

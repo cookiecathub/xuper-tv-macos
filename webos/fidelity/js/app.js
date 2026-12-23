@@ -5392,7 +5392,206 @@
     );
   }
 
+  /* Avisos de capítulos nuevos. Se guarda la última temporada de cada serie y
+     cuántos capítulos tenía; al abrir la app o volver a ella se compara con el
+     portal. Una respuesta fallida o vacía no cambia nada. */
+  var ALERTS_KEY = "xuper_series_alerts_v1",
+    ALERTS_MAX = 40,
+    ALERTS_GAP = 36e5,
+    alerts = J(ALERTS_KEY, null) || {},
+    alertsBusy = !1,
+    alertsTimer = null;
+  function saveAlerts() {
+    K(ALERTS_KEY, alerts);
+  }
+  /* Clave guardada de la serie, reconocida desde cualquiera de sus temporadas. */
+  function alertKey(item) {
+    if (!item || !item.id) return "";
+    var ids = [String(item.id)],
+      lists = [item.seasons, item._catalogSeasons];
+    for (var l = 0; l < 2; l++)
+      for (var s = 0; lists[l] && s < lists[l].length; s++)
+        lists[l][s] && ids.push(String(lists[l][s].id));
+    for (var key in alerts)
+      if (Object.prototype.hasOwnProperty.call(alerts, key))
+        for (var i = 0; i < ids.length; i++)
+          if (ids[i] === key || (alerts[key].ids || []).indexOf(ids[i]) >= 0)
+            return key;
+    return "";
+  }
+  function toggleAlert(item) {
+    var key = alertKey(item);
+    if (key) {
+      delete alerts[key];
+      saveAlerts();
+      return !1;
+    }
+    if (!item || !item.id || Object.keys(alerts).length >= ALERTS_MAX) return !1;
+    key = String(item.id);
+    alerts[key] = {
+      id: key,
+      sid: key,
+      ids: [key],
+      sn: 0,
+      eps: -1,
+      at: 0,
+      title: String(item.title || "Serie").replace(/\s+T\d+$/i, ""),
+      poster: item.poster || ""
+    };
+    saveAlerts();
+    checkAlerts();
+    return !0;
+  }
+  function readAlert(rec, res) {
+    var list = (res && res.seasons) || [],
+      count = ((res && res.episodes) || []).length,
+      last = null,
+      number;
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i] || !list[i].id) continue;
+      rec.ids.indexOf(String(list[i].id)) < 0 && rec.ids.push(String(list[i].id));
+      if (!last || (parseInt(list[i].number, 10) || 0) > (parseInt(last.number, 10) || 0))
+        last = list[i];
+    }
+    if (last && String(last.id) !== rec.sid) {
+      rec.sid = String(last.id);
+      return !0;
+    }
+    if (!count) return !1;
+    number = (last && parseInt(last.number, 10)) || rec.sn || 1;
+    if (rec.eps >= 0 && number > rec.sn) {
+      rec.fresh = { text: "Nueva temporada " + number };
+    } else if (rec.eps >= 0 && count > rec.eps) {
+      var from = rec.fresh && rec.fresh.from >= 0 ? rec.fresh.from : rec.eps;
+      if (!rec.fresh || rec.fresh.from >= 0)
+        rec.fresh = {
+          from: from,
+          text:
+            "Temporada " + number + " · " +
+            (count - from > 1
+              ? count - from + " episodios nuevos"
+              : "Episodio " + (res.episodes[count - 1].number || count))
+        };
+    }
+    rec.sn = number;
+    rec.eps = count;
+    return !1;
+  }
+  function checkAlerts() {
+    if (alertsBusy) return;
+    var due = [],
+      now = Date.now();
+    for (var key in alerts)
+      Object.prototype.hasOwnProperty.call(alerts, key) &&
+        !(now - (alerts[key].at || 0) < ALERTS_GAP) &&
+        due.push(key);
+    alertsBusy = !0;
+    var next = function () {
+      var rec = alerts[due.shift()],
+        moved = !1;
+      if (!rec) {
+        if (due.length) return next();
+        alertsBusy = !1;
+        saveAlerts();
+        freshAlerts().length && showAlerts();
+        return;
+      }
+      rec.at = now;
+      var ask = function () {
+        P("detail", { contentId: rec.sid }, function (err, res) {
+          if (!err && res && !1 !== res.returnValue && readAlert(rec, res) && !moved) {
+            moved = !0;
+            return ask();
+          }
+          next();
+        });
+      };
+      ask();
+    };
+    next();
+  }
+  function freshAlerts() {
+    var out = [];
+    for (var key in alerts)
+      Object.prototype.hasOwnProperty.call(alerts, key) &&
+        alerts[key].fresh &&
+        out.push(alerts[key]);
+    return out;
+  }
+  function clearFreshAlerts() {
+    freshAlerts().forEach(function (rec) {
+      delete rec.fresh;
+    });
+    saveAlerts();
+  }
+  function scheduleAlerts() {
+    alertsTimer && clearTimeout(alertsTimer);
+    alertsTimer = setTimeout(checkAlerts, 12e3);
+  }
+  /* Solo aparece en Inicio y sin otro aviso abierto; si no, espera su turno. */
+  function showAlerts() {
+    if (!freshAlerts().length) return;
+    if ("home" !== X.screen || document.hidden || (window.DialogManager && window.DialogManager.isOpen())) {
+      alertsTimer && clearTimeout(alertsTimer);
+      alertsTimer = setTimeout(showAlerts, 1e4);
+      return;
+    }
+    openAlertsDialog(freshAlerts().slice(0, 4), freshAlerts().length);
+  }
+  function openAlertsDialog(list, total) {
+    var old = t("dialog-alerts"),
+      box = e("div", "alerts-box"),
+      rows = e("div", "alerts-list"),
+      el = e("div", "dialog-donaciones-overlay dialog-alerts"),
+      close = e("button", "tg-btn tg-btn-secondary focusable alerts-close", "Cerrar"),
+      first = null;
+    old && old.parentNode && old.parentNode.removeChild(old);
+    el.id = "dialog-alerts";
+    box.appendChild(e("div", "alerts-title", "Capítulos nuevos"));
+    list.forEach(function (rec) {
+      var row = e("div", "alerts-row focusable"),
+        img = e("img", "alerts-poster"),
+        saved = { id: rec.sid, title: rec.title, poster: rec.poster, series: !0 };
+      /* Si ya se estaba viendo, se abre con su capítulo y minuto guardados. */
+      ((Q && Q.history) || []).forEach(function (seen) {
+        String(seen.id) === rec.sid && (saved = seen);
+      });
+      if (rec.poster) {
+        img.setAttribute("data-poster-src", rec.poster);
+        wirePosterFailover(img, row, saved, !1);
+        row.appendChild(img);
+      }
+      row.appendChild(e("div", "alerts-name", rec.title));
+      row.appendChild(e("div", "alerts-text", rec.fresh.text));
+      row._activate = function () {
+        window.DialogManager.close("alertsDialog");
+        cn(saved);
+      };
+      row.onclick = row._activate;
+      first = first || row;
+      rows.appendChild(row);
+    });
+    box.appendChild(rows);
+    total > list.length &&
+      box.appendChild(e("div", "alerts-more", "Y " + (total - list.length) + " series más con capítulos nuevos"));
+    close._activate = function () {
+      window.DialogManager.close("alertsDialog");
+    };
+    close.onclick = close._activate;
+    box.appendChild(close);
+    el.appendChild(box);
+    t("dialog-donaciones").parentNode.appendChild(el);
+    window.DialogManager.open("alertsDialog", el, {
+      returnFocus: X.focus,
+      initialFocus: first,
+      fallbackFocus: function () {
+        return X.focus || firstFocusable();
+      },
+      onClose: clearFreshAlerts
+    });
+  }
   function scheduleStartNotices() {
+    scheduleAlerts();
     /* Primero el canal oficial; recién al cerrarlo se ofrece el aviso de
        donaciones. Si Telegram ya se vio, las donaciones salen directo. */
     if (telegramIsSeen()) maybeShowDonationsNotice();
@@ -7808,6 +8007,10 @@
         X.favs[String(n.id)] &&
         (k.classList.add("is-selected"),
           (k.querySelector(".detail-btn-label").textContent = "En favoritos"));
+      "subscribe" === T[_].kind &&
+        alertKey(n) &&
+        (k.classList.add("is-selected"),
+          (k.querySelector(".detail-btn-label").textContent = "Avisos activos"));
       (k._activate = (function (e, t) {
         return function () {
           if ("fullscreen" === e) Kr(t, X.detailEpisode);
@@ -7818,7 +8021,7 @@
             var i = this.querySelector(".detail-btn-label");
             i && (i.textContent = a ? "En favoritos" : "Favorito");
           } else if ("subscribe" === e) {
-            this.classList.toggle("is-selected");
+            this.classList.toggle("is-selected", toggleAlert(t));
             var subLbl = this.querySelector(".detail-btn-label");
             subLbl &&
               (subLbl.textContent = this.classList.contains("is-selected")
@@ -17545,6 +17748,7 @@
       try { Da(); } catch (e) { }
     } else {
       scheduleVideoSurfaceRestore();
+      scheduleAlerts();
     }
   }
   (window.addEventListener("beforeunload", lo),
