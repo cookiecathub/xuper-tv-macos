@@ -6549,6 +6549,20 @@
         categoryTitles: {}
       };
     }
+    /* Las filas calculadas ("más populares", "Más títulos") no son categorías del
+       portal: sin su propia lista, "Ver más" abría la primera categoría. Se añade
+       sobre una copia para no alterar el contexto que comparten las demás filas. */
+    if (categoryKey && !context.categoryMap[categoryKey] && items && items.length) {
+      var ownMap = {};
+      for (var mapKey in context.categoryMap) ownMap[mapKey] = context.categoryMap[mapKey];
+      ownMap[categoryKey] = items;
+      context = {
+        sectionTitle: context.sectionTitle,
+        categories: [categoryKey].concat(context.categories),
+        categoryMap: ownMap,
+        categoryTitles: context.categoryTitles
+      };
+    }
     currentSectionContext = context;
     currentSectionCategory = categoryKey || (context.categories && context.categories[0]) || title || "Todos";
     if (!context.categoryMap[currentSectionCategory] && context.categories.length) {
@@ -6559,16 +6573,17 @@
     renderCatalogExplorer();
 
     if (info && info.query) {
-      var requestId = ++sectionRequestId;
+      var requestId = ++sectionRequestId,
+        openedCategory = currentSectionCategory;
       loadSectionCatalog(info, items || [], function (merged) {
         if ("section" === X.screen && requestId === sectionRequestId && currentSectionContext) {
-          if (currentSectionContext.categoryMap[currentSectionCategory]) {
-            currentSectionContext.categoryMap[currentSectionCategory] = sectionMergeItems(
-              currentSectionContext.categoryMap[currentSectionCategory],
+          if (currentSectionContext.categoryMap[openedCategory]) {
+            currentSectionContext.categoryMap[openedCategory] = sectionMergeItems(
+              currentSectionContext.categoryMap[openedCategory],
               merged,
               info.scope
             );
-            renderCatalogExplorer();
+            if (openedCategory === currentSectionCategory) renderCatalogExplorer();
           }
         }
       });
