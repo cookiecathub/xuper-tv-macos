@@ -50,6 +50,17 @@ jobs:
         with:
           python-version: "3.12"
 
+      # Si algo falla aquí no se compila ni se publica nada.
+      - name: Comprobar pruebas, reglas y compatibilidad
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          if [ ! -f tools/check-release.js ]; then
+            echo "::warning::$TAG es anterior a las comprobaciones automáticas."
+            exit 0
+          fi
+          node tools/check-release.js "$TAG"
+
       - name: Restaurar y verificar FFmpeg
         run: |
           set -euo pipefail
