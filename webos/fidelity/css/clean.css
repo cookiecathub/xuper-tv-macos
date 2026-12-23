@@ -6961,3 +6961,47 @@ body.is-focused {
 .settings-panel.is-asking .dg-note {
   visibility: hidden;
 }
+.dg-reason-check {
+  position: absolute;
+  padding-left: 82px;
+}
+.dg-reason-check:before {
+  content: "";
+  position: absolute;
+  left: 26px;
+  top: 21px;
+  width: 26px;
+  height: 26px;
+  border: 3px solid rgba(255, 255, 255, .6);
+  border-radius: 6px;
+}
+.dg-reason.is-marked {
+  background: #4a1216;
+}
+.dg-reason.is-marked:before {
+  background: #ffffff;
+  border-color: #ffffff;
+}
+.dg-reason.is-marked:after {
+  content: "";
+  position: absolute;
+  left: 37px;
+  top: 25px;
+  width: 7px;
+  height: 15px;
+  border: solid #e50914;
+  border-width: 0 4px 4px 0;
+  -webkit-transform: rotate(45deg);
+  transform: rotate(45deg);
+}
+.dg-reason-send {
+  text-align: center;
+  color: rgba(255, 255, 255, .55);
+}
+.dg-reason-send.is-ready {
+  color: #ffffff;
+  font-weight: 700;
+}
+.dg-reason.is-focused {
+  background: #e50914;
+}

@@ -3,7 +3,7 @@
   "name": "XuperTV",
   "minWebos": "1.0.0",
   "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.175/com.webosflux.xuptertv.fidelity_3.1.175_all.ipk",
-  "sha256": "fd25552de8a99f7387d7aaa7b210c56aacf41e24b93b2ea5ea052fa4b89ad382",
+  "sha256": "86c9a040f9336552b1453b3c600bcb3ce782c251efb87f2e6e3f884bb4a0b3cf",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -35,7 +35,7 @@
     "3.1.172": "4b68f34207a299ff9e8b2396375ccf3d85b958fa3b87167a07aadbc8dec8c218",
     "3.1.173": "9e7686ff1664efd9eafdcdb3aa3594329833e2f7dceb73908b902bd4fbbc9668",
     "3.1.174": "be50f3a75a2a278dcb66eb8929e0dbb51c3484d2e4a3545902f81ed1df589e4c",
-    "3.1.175": "4f3f2ba163a65d43251287932562fd7640b91de06d241f8f92e72459ce3c69ee"
+    "3.1.175": "5b219648e06565cbe0d821936c7ae969c9db17e3e229bd88ec5550c3d0b83672"
   },
   "changelog": "v3.1.175: Los canales en vivo se recuperan solos después de un corte de conexión. Si un canal no arranca, la app lo reintenta y avisa. La vista previa de Inicio se apaga al salir de esa pantalla. Mejor compatibilidad de TV en vivo con televisores antiguos.",
   "releaseDate": "2026-12-22",
