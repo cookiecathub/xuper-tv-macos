@@ -1648,6 +1648,9 @@ function noteSegBegin(path, res) {
     rec: rec,
     t0: rec.at,
     bw0: bw,
+    /* Al terminar la respuesta Node suelta el socket: sin esta referencia los
+       segmentos sin Content-Length salían como 0KB en el reporte. */
+    sock: res && res.socket,
     res: res,
   };
 }
@@ -1661,7 +1664,8 @@ function noteSegEnd(h, res, failed) {
   } catch (e) {}
   if (!h.rec.len)
     try {
-      var bw = (res && res.socket && res.socket.bytesWritten) || 0;
+      var sock = (res && res.socket) || h.sock,
+        bw = (sock && sock.bytesWritten) || 0;
       h.rec.len = bw > h.bw0 ? bw - h.bw0 : 0;
     } catch (e) {}
   h.rec.err = failed ? String(failed).slice(0, 24) : "";
