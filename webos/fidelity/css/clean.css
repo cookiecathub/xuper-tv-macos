@@ -6926,3 +6926,35 @@ body.is-focused {
 .all-categories-card.is-focused .all-categories-count {
   color: #ffffff;
 }
+/* Pregunta previa al envío del reporte de soporte */
+.dg-reasons {
+  background: #0b0d11;
+  z-index: 5;
+}
+.dg-reasons-title {
+  font-size: 40px;
+  line-height: 60px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.dg-reason {
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+  padding: 0 28px;
+  border: 3px solid transparent;
+  border-radius: 11px;
+  background: #22262d;
+  color: #ffffff;
+  font-size: 28px;
+  line-height: 74px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.dg-reason-cancel {
+  line-height: 62px;
+  text-align: center;
+}
+.dg-reason.is-focused {
+  background: #e50914;
+  border-color: #ffffff;
+}

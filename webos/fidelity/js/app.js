@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.173";
+  var APP_VERSION = "3.1.174";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -2500,6 +2500,13 @@
           e.stopPropagation && e.stopPropagation();
           return;
         }
+      }
+      if (X.focus && X.focus._cancel) {
+        e.preventDefault && e.preventDefault();
+        e.stopPropagation && e.stopPropagation();
+        dt = Date.now() + 250;
+        X.focus._cancel();
+        return;
       }
       var inRight = X.focus && (function (elem) {
         while (elem && elem !== document && elem !== document.body) {
@@ -9668,6 +9675,7 @@
                     n = e.hosts || [];
                   (t.push("REPORTE DE SOPORTE XUPERTV"),
                     t.push("Versión: " + (e.version || "desconocida")),
+                    Xa.reason && t.push("Qué pasó: " + Xa.reason),
                     t.push(
                       "Pantalla: " +
                       (a.w && a.h ? a.w + "×" + a.h : "sin datos") +
@@ -9754,7 +9762,7 @@
                       " — " +
                       Ga(n[r])
                     );
-                  var lg = e.liveLog || [];
+                  var lg = xReportEvents(e.liveLog || [], 14);
                   if (lg.length) {
                     t.push("");
                     t.push("TV EN VIVO (ultimos eventos):");
@@ -9773,7 +9781,11 @@
                         (ev.buf || 0) +
                         (ev.b0 ? "-" + ev.b0 : "") +
                         (ev.ns ? " ns=" + ev.ns : "") +
-                        (ev.ch ? " " + Ka(ev.ch) : "")
+                        (ev.ch ? " " + Ka(ev.ch) : "") +
+                        (ev.at
+                          ? " | hace " + Math.max(0, Math.round((Date.now() - ev.at) / 1e3)) + "s"
+                          : "") +
+                        (ev.skipped ? " | antes " + ev.skipped + " cambios rapidos" : "")
                       );
                     }
                   }
@@ -9903,6 +9915,9 @@
             })(o, l);
           }),
           (btnSend._activate = function () {
+            xAskReportReason(t, btnSend, btnSend._send);
+          }),
+          (btnSend._send = function () {
             (o.className = "dg-summary"),
               (o.textContent = "Recopilando logs y enviando reporte...");
             var sendText = function (repObj) {
@@ -9985,15 +10000,12 @@
                 2e4
               );
             };
-            if (Xa.report && !Xa.report.pending) {
-              return sendText(Xa.report);
-            }
             P(
               "liveLog",
               { events: [] },
               function (err, data) {
                 var n = window.__xuperViewport || {};
-                var base = Xa.report || {
+                var base = (Xa.report && !Xa.report.pending && Xa.report) || {
                   version:
                     (document.querySelector(".welcome-version") || {})
                       .textContent || APP_VERSION,
@@ -10053,6 +10065,7 @@
             );
           }),
           (t._ensureDiag = function () {
+            xCloseReportReason(t);
             Xa.report ? Ja(o, l, Xa.report) : Za(n, o, l);
           }),
           t.appendChild(n),
@@ -10797,6 +10810,92 @@
     }
     if (rows.length) out.push("RECHAZOS: " + rows.join(" | "));
     return out;
+  }
+  var REPORT_REASONS = [
+    "TV en vivo: se congela o se corta",
+    "TV en vivo: no abre o queda en negro",
+    "Película o serie: se congela o se corta",
+    "Película o serie: no abre o queda en negro",
+    "Sin sonido o en otro idioma",
+    "Problema con los subtítulos",
+    "No carga el catálogo o las portadas",
+    "La app va lenta o se cierra",
+    "Otro problema",
+    "Ninguno, solo envío el reporte"
+  ];
+  /* Pregunta qué pasó antes de enviar: un reporte sano y sin explicación no
+     permite saber qué revisar. */
+  function xCloseReportReason(panel) {
+    for (var c = panel.children.length - 1; c >= 0; c--)
+      if (panel.children[c].className === "dg-reasons") panel.removeChild(panel.children[c]);
+  }
+  function xAskReportReason(panel, returnTo, send) {
+    xCloseReportReason(panel);
+    var box = e("div", "dg-reasons"),
+      options = [];
+    i(box, 0, 134, 1478, 860);
+    box.appendChild(i(e("div", "dg-reasons-title", "¿Qué te pasó?"), 52, 40, 900, 60));
+    var cancel = e("div", "dg-reason dg-reason-cancel focusable", "Cancelar");
+    i(cancel, 1212, 36, 220, 68);
+    cancel._activate = cancel._cancel = function () {
+      xCloseReportReason(panel);
+      rt(returnTo);
+    };
+    cancel._onMove = function (dir) {
+      if ("down" === dir) rt(options[1]);
+      return !0;
+    };
+    box.appendChild(cancel);
+    for (var n = 0; n < REPORT_REASONS.length; n++)
+      (function (index) {
+        var option = e("div", "dg-reason focusable", REPORT_REASONS[index]);
+        i(option, index % 2 ? 752 : 52, 136 + Math.floor(index / 2) * 100, 680, 80);
+        option._cancel = cancel._cancel;
+        option._activate = function () {
+          Xa.reason = REPORT_REASONS[index];
+          xCloseReportReason(panel);
+          rt(returnTo);
+          send();
+        };
+        option._onMove = function (dir) {
+          if ("up" === dir && index < 2) {
+            rt(cancel);
+            return !0;
+          }
+          var next =
+            "up" === dir ? index - 2
+              : "down" === dir ? index + 2
+                : "right" === dir && !(index % 2) ? index + 1
+                  : "left" === dir && index % 2 ? index - 1
+                    : index;
+          options[next] && rt(options[next]);
+          return !0;
+        };
+        box.appendChild(option);
+        options.push(option);
+      })(n);
+    panel.appendChild(box);
+    rt(options[0]);
+  }
+  /* Los eventos más recientes son los que explican la falla. Los cambios
+     rápidos de canal se resumen en uno para que no los desplacen. */
+  function xReportEvents(list, max) {
+    var out = [],
+      skipped = 0;
+    for (var n = 0; n < list.length; n++) {
+      var ev = list[n] || {},
+        next = list[n + 1];
+      if ("zap" === ev.ev && next && "zap" === next.ev) {
+        skipped++;
+        continue;
+      }
+      var copy = {};
+      for (var key in ev) copy[key] = ev[key];
+      if (skipped) copy.skipped = skipped;
+      skipped = 0;
+      out.push(copy);
+    }
+    return out.slice(-max);
   }
   function Ka(e) {
     var t = String(null == e ? "" : e);
