@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.176";
+  var APP_VERSION = "3.1.177";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -15194,7 +15194,7 @@
       watchVodStart(e);
       liveNoStart = !1;
       "live" === X.playerMode &&
-        (resetLiveLatencyGuard(), watchLiveStall(liveStartDelay(), 1));
+        (resetLiveLatencyGuard(), watchLiveStall(liveStartDelay(), 1), probeLiveStart(e));
       var i = /^(http:\/\/127\.0\.0\.1:\d+)/.exec(e);
       if ((i && (mr = i[1]), kr(e))) {
         br = e.split("?")[0];
@@ -16723,7 +16723,73 @@
     } catch (e) { }
   }
   function clearLiveStallWatch() {
+    liveProbeTimer && clearTimeout(liveProbeTimer);
+    liveProbeTimer = null;
+    liveProbeRun++;
     liveStallTimer && (clearTimeout(liveStallTimer), (liveStallTimer = null));
+  }
+  /* Un canal que el servidor ya no tiene responde 404 en menos de un segundo,
+     pero el televisor no lo informa. Mientras el canal no arranca se consulta
+     su lista; solo un 404 o 410 repetido adelanta el aviso. Una conexión lenta,
+     un rechazo (409) o un corte conservan la espera completa. */
+  var liveProbeTimer = null,
+    liveProbeRun = 0;
+  function probeLiveStart(url) {
+    var run = ++liveProbeRun,
+      gone = 0,
+      arm = function (ms) {
+        liveProbeTimer = setTimeout(ask, ms);
+      },
+      active = function () {
+        return (
+          run === liveProbeRun &&
+          gr === url &&
+          "live" === X.playerMode &&
+          "player" === X.screen &&
+          !X.streamError &&
+          xe &&
+          xe.readyState < 2
+        );
+      },
+      answer = function (status) {
+        if (!active() || (status >= 200 && status < 300)) return;
+        if (404 !== status && 410 !== status) return arm(3e3);
+        if (++gone < 2) return arm(2e3);
+        clearLiveStallWatch();
+        logLive("gone" + status);
+        if (liveStallRetries < 1) {
+          liveStallRetries++;
+          to(F[X.channel], !0, !0);
+          return;
+        }
+        liveNoStart = !0;
+        Dr();
+        jr("Este canal no está disponible ahora. Pulsa arriba o abajo para cambiar de canal.");
+      },
+      ask = function () {
+        liveProbeTimer = null;
+        if (!active()) return;
+        try {
+          var q = new XMLHttpRequest(),
+            over = !1,
+            end = function (status) {
+              if (over) return;
+              over = !0;
+              answer(status);
+            };
+          q.open("GET", url, !0);
+          q.timeout = 8e3;
+          q.onload = function () {
+            end(q.status);
+          };
+          q.onerror = q.ontimeout = function () {
+            end(0);
+          };
+          q.send();
+        } catch (e) { }
+      };
+    /* Un canal en .ts es un video continuo: consultarlo lo descargaría. */
+    /\.m3u8(\?|$)/i.test(url) && arm(5e3);
   }
   /* TV en vivo: no se hace seek ni se fuerza posición en HLS/TS en vivo;
      en webOS forzar currentTime en un flujo en vivo destruye el demuxer y causa

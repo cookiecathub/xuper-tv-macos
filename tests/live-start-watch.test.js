@@ -47,10 +47,22 @@ function player(version) {
     xWebosVersion: function () { return version; }
   };
   box.localStorage = { setItem: function (k, v) { box.stored[k] = v; }, getItem: function (k) { return box.stored[k] || null; } };
+  box.gr = 'http://127.0.0.1:1/media/a/stream.m3u8';
+  box.answers = [200]; box.probes = 0;
+  box.XMLHttpRequest = function () {
+    this.open = function (m, url) { assert.equal(url, box.gr); };
+    this.abort = function () {};
+    this.send = function () {
+      box.probes++;
+      this.status = box.answers.length > 1 ? box.answers.shift() : box.answers[0];
+      this.status ? this.onload() : this.onerror();
+    };
+  };
   box.logLive = function (ev) { box.logs.push(ev); };
   box.jr = function (text) { box.status = text; };
   box.Dr = function () {};
-  box.to = function () { box.reloads++; box.watchLiveStall(box.liveStartDelay(), 1); };
+  box.start = function () { box.watchLiveStall(box.liveStartDelay(), 1); box.probeLiveStart(box.gr); };
+  box.to = function () { box.reloads++; box.start(); };
   vm.createContext(box);
   box.tick = clock(box);
   vm.runInContext(block('  var LIVE_TS_KEY', '  function logLive('), box);
@@ -71,6 +83,67 @@ test('a channel that never starts is reloaded twice and then explained', functio
   assert.equal(box.liveNoStart, true, 'later player events must not cover the message');
   assert.equal(box.logs.filter(function (e) { return /^nostart/.test(e); }).length, 1);
   assert.equal(box.liveTsExt, 0, 'newer TVs never change the address format');
+});
+
+test('a channel the server does not have is explained in seconds after one reload', function () {
+  var box = player(6);
+  box.answers = [404];
+  box.start();
+  box.tick(30000);
+  assert.equal(box.reloads, 1);
+  assert.match(box.status, /no está disponible/i);
+  assert.equal(box.liveNoStart, true);
+  var probes = box.probes;
+  box.tick(200000);
+  assert.equal(box.reloads, 1, 'nothing else runs behind the message');
+  assert.equal(box.probes, probes);
+});
+
+test('a missing channel is recognised even if some answers are dropped', function () {
+  var box = player(6);
+  box.answers = [0, 404, 0, 404, 404, 0, 404];
+  box.start();
+  box.tick(45000);
+  assert.match(box.status, /no está disponible/i);
+});
+
+test('slow, rejected or dropped connections keep the full wait', function () {
+  [200, 409, 503, 0].forEach(function (status) {
+    var box = player(6);
+    box.answers = [status];
+    box.start();
+    box.tick(24000);
+    assert.equal(box.reloads, 0, 'status ' + status);
+    assert.equal(box.status, '');
+  });
+});
+
+test('a channel that starts, or was changed, is not asked about', function () {
+  var box = player(6);
+  box.answers = [404];
+  box.start();
+  box.clearLiveStallWatch();
+  box.tick(100000);
+  assert.equal(box.probes, 0);
+  box = player(6);
+  box.answers = [404];
+  box.start();
+  box.xe.readyState = 4;
+  box.tick(20000);
+  assert.equal(box.probes, 0);
+});
+
+test('a continuous stream is never downloaded to check it', function () {
+  var box = player(6);
+  box.gr = 'http://127.0.0.1:1/media/a/stream.ts';
+  box.answers = [404];
+  box.start();
+  box.tick(24000);
+  assert.equal(box.probes, 0);
+});
+
+test('every live start is checked', function () {
+  assert.match(block('  function Gr(e, t) {', 'kr(e))) {'), /probeLiveStart\(e\)/);
 });
 
 test('a slow channel that is already receiving video gets more time', function () {
