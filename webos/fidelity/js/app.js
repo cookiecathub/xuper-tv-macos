@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.175";
+  var APP_VERSION = "3.1.176";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -7865,7 +7865,8 @@
     );
     (M.appendChild(E),
       (M._activate = function () {
-        (Tn(n, "smooth" !== X.streamMode),
+        ((detailModeItem = n),
+          Tn(n, "smooth" !== X.streamMode),
           (E.textContent =
             "smooth" === X.streamMode ? "Fluido: Sí" : "Fluido: No"));
       }),
@@ -16393,6 +16394,8 @@
       }
     }
   }
+  /* Título al que se le cambió el modo desde su ficha. */
+  var detailModeItem = null;
   function Kr(e, a) {
     Ce || lr();
     if (X.channelsOpen || (Se && Se.classList.contains("is-active"))) {
@@ -16420,6 +16423,14 @@
       a && (X.playerEpisode = a),
       e && xn(e),
       (X.playerReturn = { screen: "detail", focus: X.focus }));
+    /* El video en pausa sigue en el modo con el que se abrió. Solo cuenta un
+       cambio hecho a mano: una caída automática a Normal no se deshace. */
+    var switchMode =
+      n &&
+      !!e &&
+      detailModeItem === e &&
+      kr(gr) !== ("smooth" === X.streamMode);
+    detailModeItem = null;
     var r = t("screen-player"),
       o = t("screen-detail");
     (r && (r.classList.remove("is-mini"), r.classList.add("is-active")),
@@ -16429,7 +16440,9 @@
       ao(),
       rt(Ce),
       vi(),
-      n
+      switchMode
+        ? sr()
+        : n
         ? X.streamError ||
           (Dr(),
             jr(""),

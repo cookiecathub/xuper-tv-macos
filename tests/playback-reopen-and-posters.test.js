@@ -23,12 +23,14 @@ function videoElement(attribute, paused) {
   };
 }
 
-function pressPlay(video) {
+function pressPlay(video, opts) {
+  opts = opts || {};
   const calls = [];
   const classList = { add() {}, remove() {} };
   const movie = { id: "movie", title: "Movie" };
   const context = {
-    X: { screen: "detail", playerItem: movie, playerEpisode: null },
+    X: { screen: "detail", playerItem: movie, playerEpisode: null, streamMode: opts.mode || "normal", streamError: opts.error || "" },
+    gr: opts.playing || "", detailModeItem: opts.toggled ? movie : null, kr: (u) => /:8787\/[st]\//.test(u), sr: () => calls.push("switch"),
     Ce: { classList }, Se: null, xe: video, movie, vodUserPaused: true,
     t: () => ({ classList }), ro() {}, _n() {}, Zn() {}, xAspectDefault() {}, xn() {}, ao() {}, rt() {}, vi() {},
     Dr() {}, jr() {}, $r() {}, si() {}, showLoadingBackdrop() {},
@@ -46,6 +48,20 @@ test("reopening the same movie after closing it loads it again", () => {
 test("Play resumes a movie paused by going back to its page", () => {
   assert.deepEqual(pressPlay(videoElement("http://127.0.0.1:1/media/x/stream.ts", true)), ["resume"]);
   assert.deepEqual(pressPlay(videoElement("http://127.0.0.1:1/media/x/stream.ts", false)), []);
+});
+
+test("Play applies the mode chosen on the page while the movie was paused", () => {
+  const direct = "http://127.0.0.1:1/media/x/stream.ts", relay = "http://127.0.0.1:8787/t/x.ts?start=60";
+  const play = (playing, mode, toggled, error) => pressPlay(videoElement(playing, true), { playing, mode, toggled, error });
+  assert.deepEqual(play(direct, "smooth", true), ["switch"]);
+  assert.deepEqual(play(relay, "normal", true), ["switch"]);
+  assert.deepEqual(play(direct, "smooth", true, "No se pudo abrir"), ["switch"], "a failed movie is retried in the new mode");
+  assert.deepEqual(play(direct, "normal", true), ["resume"], "toggled twice");
+  assert.deepEqual(play(direct, "smooth", false), ["resume"], "an automatic fallback is not undone");
+});
+
+test("the page button marks the movie whose mode was changed", () => {
+  assert.match(slice("(M._activate = function () {", "(M._onMove"), /detailModeItem = n/);
 });
 
 const relayHelpers = slice("function xRelayUrl(base, startAt, extra) {", "function _r() {");
