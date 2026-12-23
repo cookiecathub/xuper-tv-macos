@@ -7722,7 +7722,9 @@
           item &&
             "detail" === X.screen &&
             X.detail === item &&
-            (dn(item), Ca(item));
+            (dn(item), Ca(item), Mn(item, function () {
+              X.detail === item && showDetailQuality(item);
+            }));
         }));
   }
   window.openMovieDetail = ba;

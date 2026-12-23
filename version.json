@@ -3,7 +3,7 @@
   "name": "XuperTV",
   "minWebos": "1.0.0",
   "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.177/com.webosflux.xuptertv.fidelity_3.1.177_all.ipk",
-  "sha256": "f21364428bad4afac20a7509d7063cbf8d30da7ebce2da867054dab0ec529541",
+  "sha256": "5267d6cc79c6f7ae4bd1dc408f4a88ce2999ce98ff9a830a67a719248000c1e8",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -37,7 +37,7 @@
     "3.1.174": "be50f3a75a2a278dcb66eb8929e0dbb51c3484d2e4a3545902f81ed1df589e4c",
     "3.1.175": "5b219648e06565cbe0d821936c7ae969c9db17e3e229bd88ec5550c3d0b83672",
     "3.1.176": "719cd992e744be0f1d6425ee4042ca051d5887a560ee01c7642b73eb18191969",
-    "3.1.177": "fade74dee75b77f7654ece17cf3270986d22f78d47d0d709a7d6ccb8776cba35"
+    "3.1.177": "e8c74675869f342fda9e4e2d70137955c0e9e5ecc4773ca045e379073507c25a"
   },
   "changelog": "v3.1.177: Si un canal en vivo no está disponible, la app avisa en segundos en lugar de quedarse cargando. El botón Avisos de las series ahora funciona: al abrir la app te muestra los capítulos nuevos y sus portadas llevan la marca Nuevo. Al abrir, la vista previa de TV ya no se queda en otro canal distinto al que indica el nombre. La ficha de películas y series está más ordenada: nada se pisa y los títulos se leen completos. En Normal, al adelantar, retomar o cambiar de calidad la TV ya no cae lejos del minuto pedido. La calidad automática elige la mayor disponible y el menú muestra solo las que existen.",
   "releaseDate": "2026-12-23",

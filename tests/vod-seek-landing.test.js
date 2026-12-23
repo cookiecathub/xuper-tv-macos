@@ -143,4 +143,6 @@ test('choosing a quality does not reopen a title that has only one', function ()
 test('the title page shows the real quality instead of a fixed 4K', function () {
   assert.doesNotMatch(app, /"4K UHD"/);
   assert.match(app, /Mn\(e, function \(\) \{/);
+  /* A series knows its first episode only after its details arrive. */
+  assert.match(app, /\(dn\(item\), Ca\(item\), Mn\(item, function \(\) \{\n\s+X\.detail === item && showDetailQuality\(item\);/);
 });
