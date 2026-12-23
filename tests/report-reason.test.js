@@ -74,6 +74,22 @@ test('the cancel button closes the question without sending', function () {
   assert.equal(sent, 0);
 });
 
+test('"Otro problema" asks for one more detail', function () {
+  var box = setup();
+  var panel = element('div'), back = element('div'), sent = 0;
+  box.xAskReportReason(panel, back, function () { sent++; });
+  var pick = function (text) {
+    panel.children[0].children.filter(function (c) { return c.textContent === text; })[0]._activate();
+  };
+  pick('Otro problema');
+  assert.equal(sent, 0);
+  assert.equal(panel.children.length, 1);
+  pick('Se escucha un canal de fondo');
+  assert.equal(sent, 1);
+  assert.equal(panel.children.length, 0);
+  assert.equal(box.Xa.reason, 'Otro problema: Se escucha un canal de fondo');
+});
+
 test('Back closes the question instead of leaving the section', function () {
   var box = setup();
   var panel = element('div'), back = element('div');

@@ -6958,3 +6958,6 @@ body.is-focused {
   background: #e50914;
   border-color: #ffffff;
 }
+.settings-panel.is-asking .dg-note {
+  visibility: hidden;
+}

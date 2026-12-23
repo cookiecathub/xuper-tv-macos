@@ -260,7 +260,7 @@ function normalizeBackups(e) {
   }
   return t;
 }
-function add(e, t, r, n, o, live, is247, sign) {
+function add(e, t, r, n, o, live, is247, sign, tsExt) {
   var bList = normalizeBackups(o);
   if (live && e && bList.length) {
     var hasPrimary = !1;
@@ -286,6 +286,7 @@ function add(e, t, r, n, o, live, is247, sign) {
          CDN a veces cierra el socket justo al reutilizarlo (ECONNRESET). */
       isLive: !!live,
       is247: !!is247,
+      tsExt: !!tsExt,
       manifestCount: 0,
       at: Date.now(),
     };
@@ -681,10 +682,36 @@ function fromBase64Url(e) {
     t += "=";
   return new Buffer(t, "base64").toString("utf8");
 }
-function hlsChildUrl(e, t, r) {
-  return r && 0 !== r.indexOf("data:")
-    ? baseUrl() + "/hls/" + e + "/" + base64Url(urlmod.resolve(t, r))
-    : r;
+function hlsChildUrl(e, t, r, media) {
+  if (!r || 0 === r.indexOf("data:")) return r;
+  /* Los reproductores de webOS 1/2 pueden descartar una dirección sin
+     extensión. Solo se añade cuando la app la pide para ese canal. */
+  var ext =
+    media && tokens[e] && tokens[e].tsExt
+      ? /\.m3u8(?:[?#]|$)/i.test(r)
+        ? ".m3u8"
+        : ".ts"
+      : "";
+  return baseUrl() + "/hls/" + e + "/" + base64Url(urlmod.resolve(t, r)) + ext;
+}
+/* El cambio http <-> https es una prueba: si el otro protocolo tampoco
+   funciona se vuelve al original. Antes quedaba fijo en la entrada del canal y
+   un solo corte en un CDN sin TLS lo dejaba en EPROTO para siempre. */
+var PROTOCOL_RETRY_MS = 3e4;
+function undoProtocolSwitch(r) {
+  if (!r || !r._protoFrom) return;
+  var from = r._protoFrom;
+  r._protoFrom = "";
+  r._protoBad = !1;
+  r._retriedProtocol = !1;
+  /* Una renovación o un respaldo pudo cambiar la URL mientras tanto. */
+  if (
+    String(r.url || "").replace(/^https?:/i, "") !==
+    from.replace(/^https?:/i, "")
+  )
+    return;
+  r.url = from;
+  r.resolvedIp = "";
 }
 function manifestOrigin(u) {
   var p = urlmod.parse(u || "");
@@ -855,7 +882,7 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
     var s = n[o];
     if (s) {
       if ("#" !== s.charAt(0)) {
-        n[o] = hlsChildUrl(t, r, s);
+        n[o] = hlsChildUrl(t, r, s, !0);
       } else if (-1 !== s.indexOf("URI=")) {
         n[o] = s.replace(/URI=("|')([^"']+)\1/g, function (e, n, o) {
           return "URI=" + n + hlsChildUrl(t, r, o) + n;
@@ -1164,6 +1191,11 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
           (stats.reqs++,
             (stats.lastStatus = o.statusCode || 0),
             (stats.lastAt = Date.now()),
+            r._protoFrom &&
+              i === /^https:/i.test(r.url || "") &&
+              (o.statusCode < 400
+                ? ((r._protoFrom = ""), (r._protoSettled = !0))
+                : (r._protoBad = !0)),
             o.statusCode >= 400 &&
               (stats.badStatus++,
               (stats.lastError = "HTTP " + o.statusCode)));
@@ -1490,10 +1522,12 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               !t.headersSent &&
               r &&
               !r._retriedProtocol &&
+              Date.now() >= (r._protoRetryAt || 0) &&
               /^https?:\/\//i.test(r.url || "")
             )
               return (
                 (r._retriedProtocol = !0),
+                (r._protoFrom = r.url),
                 (r._dnsRetry = !1),
                 /^https:\/\//i.test(r.url)
                   ? (console.log(
@@ -1542,6 +1576,12 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
                   forward(e, t, r, n, resignTried, backupTries, refreshTried)
                 );
               }
+            }
+            if (r && r._protoFrom) {
+              undoProtocolSwitch(r);
+              /* Con los dos protocolos caídos no se repite la prueba en cada
+                 refresco: solo alargaría la espera. */
+              r._protoRetryAt = Date.now() + PROTOCOL_RETRY_MS;
             }
             /* Solo los manifiestos rotan a los hosts de respaldo del portal.
                Los segmentos /hls/ nunca: esos hosts no sirven la ruta del
@@ -1712,7 +1752,7 @@ function handler(e, t) {
         }),
         void t.end("expired"));
   }
-  var o = /^\/hls\/([a-f0-9]{24})\/([A-Za-z0-9_-]+)$/.exec(
+  var o = /^\/hls\/([a-f0-9]{24})\/([A-Za-z0-9_-]+)(?:\.ts|\.m3u8)?$/.exec(
     (e.url || "").split("?")[0]
   );
   if (o) {
@@ -1791,6 +1831,11 @@ function handler(e, t) {
       }),
       void t.end("expired")
     );
+  if (c._protoBad) undoProtocolSwitch(c);
+  else if (c._protoSettled) {
+    c._protoSettled = !1;
+    c._retriedProtocol = !1;
+  }
   -1 !== c.url.indexOf(".m3u8") || -1 === u.indexOf(".m3u8")
     ? forward(e, t, c, l)
     : sendVirtualHls(e, t, l, c);

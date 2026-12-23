@@ -973,7 +973,7 @@ function posterMemoryHarness() {
   });
   const context = {
     X: { screen: "home" }, Se: null, ji: null, zi: null, Yi: 0, pn: [], Bi: null,
-    zr() {}, reloads: 0,
+    zr() {}, syncPreviewScreen() {}, reloads: 0,
     wt() { context.reloads++; },
     t: (id) => screens.find((node) => node.id === id) || null,
     document: { querySelectorAll: () => screens },
