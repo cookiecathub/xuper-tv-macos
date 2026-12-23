@@ -495,6 +495,14 @@ function startHttpApi() {
       });
     }
   }),
+  service.register("shelf", function (e) {
+    if (needModule(e, magis, "./magis")) {
+      var r = e.payload || {};
+      magis.shelf(r.columnId, r.pageNum, function (r, a) {
+        respond(e, r, a);
+      });
+    }
+  }),
   service.register("search", function (e) {
     if (needModule(e, magis, "./magis")) {
       var r = (e.payload && e.payload.value) || "",

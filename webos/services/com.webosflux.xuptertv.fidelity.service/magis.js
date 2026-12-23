@@ -1471,6 +1471,19 @@ function remember(e) {
     pruneCache(itemCache, 300, 0);
   }
 }
+/* Categorías que publica el portal en una pestaña. El árbol solo trae una
+   muestra de cada una; con este id se pide la lista completa (ver shelf). */
+function columnsFromTree(e) {
+  var list = (e && e.recommendList) || [],
+    out = [];
+  for (var i = 0; i < list.length; i++) {
+    var column = list[i],
+      name = column ? text(column.name) : "";
+    if (name && column.columnId && column.assetList && column.assetList.length)
+      out.push({ id: column.columnId, name: name });
+  }
+  return out;
+}
 function itemsFromTree(e, r) {
   var t = e && e.recommendList,
     n = [],
@@ -1509,7 +1522,7 @@ function home(e, r, t) {
   var n = e + ":" + r,
     s = treeCache[n];
   if (s && Date.now() - s.at < TREE_TTL)
-    return t(null, { root: e, pageNum: r, items: s.items, cached: !0 });
+    return t(null, { root: e, pageNum: r, items: s.items, columns: s.columns || [], cached: !0 });
   var responded = false;
   var finish = function (errRes, dataRes) {
     if (responded) return;
@@ -1564,7 +1577,8 @@ function home(e, r, t) {
       { columnCode: ROOT_CODES[e], pageNum: r, pageSize: 60, version: "" },
       function (s, a) {
         if (s) return tryFallback(s);
-        var o = itemsFromTree(a, e);
+        var o = itemsFromTree(a, e),
+          columns = columnsFromTree(a);
         if ((!o || !o.length) && moviezone) {
           return moviezone.home(e, r, function (mzErr, mzData) {
             if (!mzErr && mzData && mzData.items && mzData.items.length) {
@@ -1572,16 +1586,55 @@ function home(e, r, t) {
               return finish(null, mzData);
             }
             enrichCatalog(e, o, function (enriched) {
-              ((treeCache[n] = { at: Date.now(), items: enriched }),
+              ((treeCache[n] = { at: Date.now(), items: enriched, columns: columns }),
                 pruneCache(treeCache, 12, TREE_TTL),
-                finish(null, { root: e, pageNum: r, items: enriched, cached: !1 }));
+                finish(null, { root: e, pageNum: r, items: enriched, columns: columns, cached: !1 }));
             });
           });
         }
         enrichCatalog(e, o, function (enriched) {
-          ((treeCache[n] = { at: Date.now(), items: enriched }),
+          ((treeCache[n] = { at: Date.now(), items: enriched, columns: columns }),
             pruneCache(treeCache, 12, TREE_TTL),
-            finish(null, { root: e, pageNum: r, items: enriched, cached: !1 }));
+            finish(null, { root: e, pageNum: r, items: enriched, columns: columns, cached: !1 }));
+        });
+      }
+    );
+  });
+}
+/* Una página de una categoría completa del portal. */
+function shelf(columnId, pageNum, t) {
+  var id = parseInt(columnId, 10),
+    page = Math.max(1, parseInt(pageNum, 10) || 1);
+  if (!id) return t(new Error("falta columnId"));
+  ensureSession(function (e) {
+    if (e) return t(e);
+    call(
+      "v3/getShelveData",
+      {
+        columnId: id,
+        columnType: "2",
+        pageNum: page,
+        pageSize: 50,
+        numDisplay: null,
+        encryptVersion: 0,
+      },
+      function (err, data) {
+        if (err) return t(err);
+        var list = (data && data.assetList) || [],
+          items = [],
+          seen = {};
+        for (var i = 0; i < list.length; i++) {
+          var item = itemFromAsset(list[i], "", null);
+          if (item && !seen[item.id]) {
+            seen[item.id] = !0;
+            items.push(item);
+            itemCache[item.id] || remember(item);
+          }
+        }
+        t(null, {
+          items: items,
+          pageNum: page,
+          total: parseInt(data && data.assetListTotalSize, 10) || items.length,
         });
       }
     );
@@ -2932,6 +2985,7 @@ function resolveLive(e, r, force) {
 module.exports = {
   home: home,
   search: search,
+  shelf: shelf,
   detail: detail,
   mediaInfo: mediaInfo,
   resolve: resolve,
