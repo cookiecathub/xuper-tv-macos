@@ -1480,7 +1480,7 @@ function columnsFromTree(e) {
     var column = list[i],
       name = column ? text(column.name) : "";
     if (name && column.columnId && column.assetList && column.assetList.length)
-      out.push({ id: column.columnId, name: name });
+      out.push({ id: column.columnId, name: name, sample: column.assetList.length });
   }
   return out;
 }

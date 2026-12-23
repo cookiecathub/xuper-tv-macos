@@ -25,7 +25,7 @@ function titles(prefix, from, count) {
 
 function element(tag, cls, text) {
   var node = {
-    tag: tag, className: cls || '', textContent: text || '', children: [], style: {}, clientHeight: 0,
+    tag: tag, className: cls || '', textContent: text || '', children: [], style: {}, clientHeight: 0, classList: { add: function () {} },
     appendChild: function (child) { node.children.push(child); return child; },
     setAttribute: function () {}
   };
@@ -277,6 +277,82 @@ test('service: a cached search keeps the total', function () {
   assert.equal(totals.join(), '355,355');
 });
 
+function railBox(columns) {
+  var box = {
+    xPortalColumns: columns || {}, h: ['featured', 'movies', 'series', 'anime', 'kids', 'free'],
+    o: function (v) { return String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); },
+    X: { tab: 1 }, Ue: [], e: element, i: function () {}, smoothScroll: function () {},
+    xt: function (item) { return element('div', 'poster', item.title); },
+    rt: function (el) { box.focus = el; }, opened: null,
+    openCatalogSection: function (title, items, info, ctx, key) { box.opened = { items: items, key: key }; }
+  };
+  vm.createContext(box);
+  vm.runInContext(between(appSource, '  function sectionThemesFor(', '  var currentSectionContext = null,'), box);
+  vm.runInContext(between(appSource, '  function ga(', '  /* Carril de Continuar viendo'), box);
+  return box;
+}
+
+test('only rows with more titles in the portal get a "see more" target', function () {
+  var box = railBox({
+    featured: [{ id: 9, name: 'Netflix Movie', sample: 10 }, { id: 8, name: 'Bienvenido Navidad', sample: 10 }],
+    movies: [
+      { id: 1, name: 'Hulu Movie', sample: 10 }, { id: 2, name: 'El anciano volvió', sample: 10 },
+      { id: 3, name: 'Dragon Ball Collection', sample: 7 }, { id: 4, name: 'Horror', sample: 10 }
+    ]
+  });
+  var rows = ['Hulu Movie', 'El anciano volvió', 'Dragon Ball Collection', 'Horror', 'Netflix Movie', 'Bienvenido Navidad'];
+  var full = box.sectionRowTargets('movies', rows);
+  assert.equal(JSON.stringify(full.more), JSON.stringify({
+    'Hulu Movie': 'Hulu Movie', Horror: 'Horror', 'Netflix Movie': 'Netflix Movie', 'Bienvenido Navidad': 'Navidad'
+  }));
+  assert.equal(full.columnIds['Netflix Movie'], 9);
+  var kids = box.sectionRowTargets('kids', ['Horror', 'Milagro de navidad']);
+  assert.equal(JSON.stringify(kids), '{"more":{},"columnIds":{}}', 'kids never opens lists of other tabs');
+});
+
+test('a short row with a target shows the card, opens it, and keeps the loop', function () {
+  var box = railBox();
+  var page = element('div');
+  var ctx = { moreKeys: { 'Bienvenido Navidad': 'Navidad' } };
+  box.ga(page, titles('n', 0, 9), 0, 'Bienvenido Navidad', null, ctx, 'Bienvenido Navidad');
+  var rail = page.children[1];
+  assert.equal(rail.children.length, 10);
+  assert.equal(rail.children[9].children[2].textContent, 'Explorar catálogo');
+  rail.children[9]._activate();
+  assert.equal(box.opened.key, 'Navidad');
+  rail.children[8]._onMove('right');
+  assert.equal(box.focus, rail.children[9]);
+  rail.children[9]._onMove('right');
+  assert.equal(box.focus, rail.children[0]);
+});
+
+test('a short row without more titles keeps no card and its loop', function () {
+  var box = railBox();
+  var page = element('div');
+  box.ga(page, titles('n', 0, 9), 0, 'El anciano volvió', null, { moreKeys: {} }, 'El anciano volvió');
+  var rail = page.children[1];
+  assert.equal(rail.children.length, 9);
+  rail.children[8]._onMove('right');
+  assert.equal(box.focus, rail.children[0]);
+});
+
+test('a row longer than the rail keeps its count', function () {
+  var box = railBox();
+  var page = element('div');
+  box.ga(page, titles('n', 0, 40), 0, 'Películas mejor puntuadas', null, { moreKeys: {} }, 'Películas mejor puntuadas');
+  var rail = page.children[1];
+  assert.equal(rail.children.length, 11);
+  assert.equal(rail.children[10].children[2].textContent, '40 títulos');
+});
+
+test('the Primetime awards row is not taken for Prime Video', function () {
+  var box = { o: function (v) { return String(v).toLowerCase(); } };
+  vm.createContext(box);
+  vm.runInContext(between(appSource, '  function sectionInfoFor(', '  function sectionMergeItems('), box);
+  assert.equal(box.sectionInfoFor('Premios Primetime Emmy', ''), null);
+  assert.equal(box.sectionInfoFor('Series Prime Video', 'Prime Video Series').query, 'prime');
+});
+
 test('service: columns keep only named categories with titles', function () {
   var box = { text: function (v) { return v ? String(v) : ''; } };
   vm.createContext(box);
@@ -287,7 +363,7 @@ test('service: columns keep only named categories with titles', function () {
     { name: 'Sin id', assetList: [{}] },
     { columnId: 6, name: 'Vacía', assetList: [] }
   ] });
-  assert.equal(JSON.stringify(out), '[{"id":76273,"name":"Horror"}]');
+  assert.equal(JSON.stringify(out), '[{"id":76273,"name":"Horror","sample":1}]');
 });
 
 test('service: shelf requests one page of the category and returns the total', function () {
