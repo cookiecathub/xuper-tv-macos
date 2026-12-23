@@ -20,7 +20,8 @@ function setup(portal, seasons, store) {
       for (var n = 1; n <= portal[payload.contentId]; n++) list.push({ id: payload.contentId + 'e' + n, number: n });
       cb(null, { item: {}, episodes: list, seasons: seasons });
     },
-    setTimeout: function (fn, ms) { box.timers.push(fn); return box.timers.length; }, clearTimeout: function () {}
+    setTimeout: function (fn, ms) { box.timers.push(fn); return box.timers.length; }, clearTimeout: function () {},
+    document: { querySelectorAll: function () { return []; } }
   };
   box.Date = { now: function () { return box.now; } };
   vm.createContext(box);
@@ -105,4 +106,67 @@ test('the page button uses the stored choice and the app checks on start and ret
   assert.match(app, /toggleAlert\(t\)/);
   assert.match(app, /alertKey\(n\)/);
   assert.ok(app.split('scheduleAlerts()').length >= 4, 'start, return and definition');
+});
+
+function fakeCard() {
+  var card = { kids: [] };
+  card.appendChild = function (el) { card.kids.push(el); el.parentNode = card; };
+  card.removeChild = function (el) { card.kids.splice(card.kids.indexOf(el), 1); };
+  card.querySelector = function (sel) {
+    assert.equal(sel, '.new-badge');
+    return card.kids[0] || null;
+  };
+  card.text = function () { return card.kids.map(function (k) { return k.text; }).join(); };
+  return card;
+}
+function withCards(box, cards) {
+  box.e = function (tag, cls, text) { return { cls: cls, text: text }; };
+  box.document = { querySelectorAll: function () { return cards; } };
+}
+
+test('a card shows Nuevo when episodes arrive and keeps it until the series is opened', function () {
+  var portal = { s1: 3 }, seasons = [{ id: 's1', number: 1 }], box = setup(portal, seasons);
+  var card = fakeCard(), other = fakeCard();
+  withCards(box, [card, other]);
+  box.newBadge(card, show);
+  box.newBadge(other, { id: 'x', title: 'Other' });
+  box.toggleAlert(show);
+  assert.equal(card.text(), '');
+  portal.s1 = 4;
+  box.check();
+  assert.equal(card.text(), 'Nuevo', 'a card already on screen is updated');
+  assert.equal(other.text(), '');
+  box.clearFreshAlerts();
+  var later = setup(portal, seasons, box.store), drawn = fakeCard();
+  withCards(later, [drawn]);
+  later.newBadge(drawn, show);
+  later.newBadge(drawn);
+  assert.equal(drawn.text(), 'Nuevo', 'closing the notice or the app keeps it, without duplicates');
+  later.seenAlert(show);
+  assert.equal(drawn.text(), '');
+  assert.equal(setup(portal, seasons, later.store).isNewSeries(show), false);
+});
+
+test('the rotating banner and turning alerts off leave no old badge', function () {
+  var portal = { s1: 3 }, box = setup(portal, [{ id: 's1', number: 1 }]), card = fakeCard();
+  withCards(box, [card]);
+  box.toggleAlert(show);
+  portal.s1 = 4;
+  box.check();
+  box.newBadge(card, show);
+  assert.equal(card.text(), 'Nuevo');
+  box.newBadge(card, { id: 'x', title: 'Other' });
+  assert.equal(card.text(), '');
+  box.newBadge(card, show);
+  box.toggleAlert(show);
+  assert.equal(card.text(), '');
+});
+
+test('every catalogue card is marked and opening a series clears it', function () {
+  ['newBadge(l, t)', 'newBadge(card, itemData)', 'newBadge(card, it)', 'newBadge(firstCard, nextItem)'].forEach(function (call) {
+    assert.ok(app.indexOf(call) > 0, call);
+  });
+  assert.equal(app.split('newBadge(l, t)').length, 3, 'posters and banner');
+  assert.match(app, /function ba\(e\) \{\n    seenAlert\(e\);/);
+  assert.match(app, /function cn\(e\) \{\n    if \(e\) \{\n      seenAlert\(e\);/);
 });

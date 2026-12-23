@@ -3984,6 +3984,7 @@
       s.gold ||
       (l.appendChild(e("div", "p-shade")),
         l.appendChild(e("div", "p-title", t.title))),
+      newBadge(l, t),
       (l._item = t),
       (l._activate = function () {
         ba(t);
@@ -5419,11 +5420,36 @@
             return key;
     return "";
   }
+  function isNewSeries(item) {
+    var key = alertKey(item);
+    return !!(key && alerts[key].isNew);
+  }
+  /* Marca "Nuevo" de una portada. Sin `item` se vuelve a evaluar el que tenía. */
+  function newBadge(card, item) {
+    if (item) card._alertItem = item;
+    var badge = card.querySelector(".new-badge"),
+      on = isNewSeries(card._alertItem);
+    if (on && !badge) card.appendChild(e("div", "new-badge", "Nuevo"));
+    else if (!on && badge) card.removeChild(badge);
+  }
+  function refreshNewBadges() {
+    var cards = document.querySelectorAll(".poster, .bento");
+    for (var i = 0; i < cards.length; i++) newBadge(cards[i]);
+  }
+  /* Al abrir la serie la marca ya cumplió. */
+  function seenAlert(item) {
+    var key = alertKey(item);
+    if (!key || !alerts[key].isNew) return;
+    delete alerts[key].isNew;
+    saveAlerts();
+    refreshNewBadges();
+  }
   function toggleAlert(item) {
     var key = alertKey(item);
     if (key) {
       delete alerts[key];
       saveAlerts();
+      refreshNewBadges();
       return !1;
     }
     if (!item || !item.id || Object.keys(alerts).length >= ALERTS_MAX) return !1;
@@ -5461,8 +5487,10 @@
     number = (last && parseInt(last.number, 10)) || rec.sn || 1;
     if (rec.eps >= 0 && number > rec.sn) {
       rec.fresh = { text: "Nueva temporada " + number };
+      rec.isNew = !0;
     } else if (rec.eps >= 0 && count > rec.eps) {
       var from = rec.fresh && rec.fresh.from >= 0 ? rec.fresh.from : rec.eps;
+      rec.isNew = !0;
       if (!rec.fresh || rec.fresh.from >= 0)
         rec.fresh = {
           from: from,
@@ -5493,6 +5521,7 @@
         if (due.length) return next();
         alertsBusy = !1;
         saveAlerts();
+        refreshNewBadges();
         freshAlerts().length && showAlerts();
         return;
       }
@@ -6099,6 +6128,7 @@
       s.shade && l.appendChild(e("div", "bento-shade")),
       s.title && t && l.appendChild(e("div", "bento-title", t.title)),
       s.badge && l.appendChild(e("div", "bento-badge", s.badge)),
+      newBadge(l, t),
       (l._item = t),
       t &&
       (l._activate = function () {
@@ -6191,6 +6221,7 @@
           if (nextItem) {
             firstCard._item = nextItem;
             firstCard._activate = function () { ba(nextItem); };
+            newBadge(firstCard, nextItem);
             var imgEl = firstCard.querySelector(".bento-img");
             var newSrc = nextItem.landscape || nextItem.poster || "";
             if (imgEl && newSrc) {
@@ -6615,6 +6646,7 @@
       if (labelText) {
         card.appendChild(e("div", "history-rail-badge", labelText));
       }
+      newBadge(card, itemData);
 
       (function (savedItem) {
         card._activate = function () {
@@ -7230,6 +7262,7 @@
         }
 
         card.appendChild(e("div", "section-badge-cc", "CC"));
+        newBadge(card, it);
 
         var titleEl = e("div", "section-card-title", it.title || it.name || "Sin título");
         card.appendChild(titleEl);
@@ -7646,6 +7679,7 @@
     return u;
   }
   function ba(e) {
+    seenAlert(e);
     if (
       (setResumePosition(0, null),
         (X.detail = e),
@@ -11738,6 +11772,7 @@
   }
   function cn(e) {
     if (e) {
+      seenAlert(e);
       for (var t = 0; t < l.length; t++)
         if (String(l[t].id) === String(e.id)) return ((ln = e), void ba(l[t]));
       for (var a = o(e.title || ""), i = 0; i < l.length; i++) {

@@ -50,7 +50,7 @@ function setup() {
     lt: function (name) { box.X.screen = name; },
     wt: function () {}, ba: function () {}, La: function () {}, at: function () { return true; },
     Ue: [], searchSvg: function () { return ''; }, filterSvg: function () { return ''; },
-    openCatalogFilter: function () {}, wirePosterFailover: function () {}, smoothScroll: function () {},
+    openCatalogFilter: function () {}, wirePosterFailover: function () {}, newBadge: function () {}, smoothScroll: function () {},
     sectionMergeItems: function (a, b) { return a.concat(b); },
     loadSectionCatalog: function () { box.searches++; },
     setTimeout: function () {}, console: console
