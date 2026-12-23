@@ -1,6 +1,7 @@
 # Build artifacts
 dist/
-scratch/
+scratch/*
+!scratch/verify_agents_rule.js
 shots/
 
 # Packaged installers and compiled helpers
