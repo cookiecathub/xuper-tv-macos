@@ -170,3 +170,8 @@ test('every catalogue card is marked and opening a series clears it', function (
   assert.match(app, /function ba\(e\) \{\n    seenAlert\(e\);/);
   assert.match(app, /function cn\(e\) \{\n    if \(e\) \{\n      seenAlert\(e\);/);
 });
+
+test('the notice loads its own posters because the screen loader never reaches it', function () {
+  var start = app.indexOf('  function openAlertsDialog('), body = app.slice(start, app.indexOf('\n  }\n', start));
+  assert.match(body, /row\.appendChild\(img\);\n\s+xLoadPoster\(img\);/);
+});

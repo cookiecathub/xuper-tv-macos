@@ -5589,6 +5589,7 @@
         img.setAttribute("data-poster-src", rec.poster);
         wirePosterFailover(img, row, saved, !1);
         row.appendChild(img);
+        xLoadPoster(img);
       }
       row.appendChild(e("div", "alerts-name", rec.title));
       row.appendChild(e("div", "alerts-text", rec.fresh.text));
