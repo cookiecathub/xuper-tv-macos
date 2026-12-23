@@ -49,7 +49,7 @@ function shown(app) {
 }
 
 test('"Ver más" opens the same titles the card counts when the row is not a portal category', function () {
-  ['Anime más popular', 'Anime y animación'].forEach(function (row) {
+  ['Anime mejor puntuado', 'Anime y animación'].forEach(function (row) {
     var app = setup();
     var items = titles('pop', 40);
     app.openCatalogSection(row, items, null, animeContext(), row);
@@ -62,9 +62,9 @@ test('"Ver más" opens the same titles the card counts when the row is not a por
 test('opening a computed row does not alter the context shared by the other rows', function () {
   var app = setup();
   var shared = animeContext();
-  app.openCatalogSection('Anime más popular', titles('pop', 40), null, shared, 'Anime más popular');
+  app.openCatalogSection('Anime mejor puntuado', titles('pop', 40), null, shared, 'Anime mejor puntuado');
   assert.equal(shared.categories.join('|'), 'Serie de Anime|All');
-  assert.equal(shared.categoryMap['Anime más popular'], undefined);
+  assert.equal(shared.categoryMap['Anime mejor puntuado'], undefined);
 });
 
 test('a portal category keeps opening its own list', function () {

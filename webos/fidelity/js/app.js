@@ -3234,7 +3234,7 @@
         ya(e, n, 860, {
           sectionTitle: "Destacados",
           portalRoot: "featured",
-          popularTitle: "Títulos más vistos",
+          popularTitle: "Destacados mejor puntuados",
           bentoItems: a,
           fallbackRow: "Títulos destacados",
         });
@@ -3253,7 +3253,7 @@
         ya(e, n, 860, {
           sectionTitle: "Películas",
           portalRoot: "movies",
-          popularTitle: "Películas más populares",
+          popularTitle: "Películas mejor puntuadas",
           bentoItems: a,
           fallbackRow: "Más películas",
         });
@@ -3272,7 +3272,7 @@
         ya(e, n, 860, {
           sectionTitle: "Series",
           portalRoot: "series",
-          popularTitle: "Series más populares",
+          popularTitle: "Series mejor puntuadas",
           bentoItems: a,
           fallbackRow: "Más series",
         });
@@ -3291,7 +3291,7 @@
         ya(e, n, 860, {
           sectionTitle: "Infantil",
           portalRoot: "kids",
-          popularTitle: "Contenido infantil popular",
+          popularTitle: "Infantil mejor puntuado",
           bentoItems: a,
           fallbackRow: "Más infantil",
         });
@@ -3310,7 +3310,7 @@
         ya(e, n, 860, {
           sectionTitle: "Anime",
           portalRoot: "anime",
-          popularTitle: "Anime más popular",
+          popularTitle: "Anime mejor puntuado",
           bentoItems: a,
           fallbackRow: "Anime y animación",
         });
@@ -3330,7 +3330,7 @@
           ya(t, remaining, 860, {
             sectionTitle: "Novelas",
             portalRoot: "novels",
-            popularTitle: "Novelas y Dramas más populares",
+            popularTitle: "Novelas y dramas mejor puntuados",
             bentoItems: hero,
             fallbackRow: "Más telenovelas y dramas",
           });
@@ -6678,7 +6678,7 @@
         categoryTitles: {}
       };
     }
-    /* Las filas calculadas ("más populares", "Más títulos") no son categorías del
+    /* Las filas calculadas ("mejor puntuadas", "Más títulos") no son categorías del
        portal: sin su propia lista, "Ver más" abría la primera categoría. Se añade
        sobre una copia para no alterar el contexto que comparten las demás filas. */
     if (categoryKey && !context.categoryMap[categoryKey] && items && items.length) {
