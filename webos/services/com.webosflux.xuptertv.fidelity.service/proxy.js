@@ -815,6 +815,43 @@ function noteHls(lines, is247, outText) {
   });
   while (stats.hls.length > 6) stats.hls.shift();
 }
+/* Identidad estable de cada segmento. Algunos servidores firman de nuevo la
+   direccion en cada lista (?Expires=..&Signature=..) y el mismo segmento
+   parecia nuevo en cada refresco: la secuencia avanzaba de a 6. Se compara por
+   ruta, sin servidor ni firma. Si dos segmentos de una lista solo se
+   distinguen por la parte firmada, se conserva la direccion completa. */
+function segmentIds(lines, state) {
+  var ids = {},
+    seen = {},
+    count = 0,
+    i,
+    m,
+    url,
+    cutAt,
+    query,
+    id;
+  if (state.hlsFullIds) return {};
+  for (i = 0; i < lines.length; i++) {
+    if (!lines[i] || "#" === lines[i].charAt(0)) continue;
+    m = /\/hls\/[a-f0-9]{24}\/([A-Za-z0-9_-]+)(?:\.[a-z0-9]+)?$/.exec(lines[i]);
+    if (!m) return {};
+    url = fromBase64Url(m[1]).replace(/^https?:\/\/[^\/]+/i, "");
+    cutAt = url.indexOf("?");
+    query = cutAt < 0 ? "" : url.slice(cutAt);
+    id =
+      cutAt >= 0 && /[?&](?:signature|expires|token|sign|auth)=/i.test(query)
+        ? url.slice(0, cutAt)
+        : url;
+    if (Object.prototype.hasOwnProperty.call(seen, id)) {
+      state.hlsFullIds = !0;
+      return {};
+    }
+    seen[id] = !0;
+    ids[lines[i]] = id;
+    count++;
+  }
+  return count > 1 ? ids : {};
+}
 /* Un canal cuyo origen pierde la senal esconde el hueco dentro de un segmento:
    sus marcas de tiempo saltan decenas de segundos y el reproductor de webOS se
    congela ahi para siempre. El portal publica el inicio de cada segmento
@@ -822,6 +859,8 @@ function noteHls(lines, is247, outText) {
    siguiente queda anotado para llevar #EXT-X-DISCONTINUITY. Sin rd, o sin
    huecos, la lista no cambia. */
 function skipSourceGaps(lines, state) {
+  var ids = segmentIds(lines, state),
+    id;
   var gaps = state.hlsGaps || (state.hlsGaps = { skip: {}, tag: {} }),
     out = [],
     block = [],
@@ -850,11 +889,12 @@ function skipSourceGaps(lines, state) {
       block.push(lines[i]);
       continue;
     }
-    present[line] = !0;
+    id = ids[line] || line;
+    present[id] = !0;
     /* 3 s de tolerancia: en canales sanos la diferencia es de milisegundos. */
     if (start >= 0 && expected >= 0 && start - expected > 3e3)
-      gaps.skip[line] = !0;
-    if (has(gaps.skip, line) && left > 3) {
+      gaps.skip[id] = !0;
+    if (has(gaps.skip, id) && left > 3) {
       left--;
       pending = !0;
       block = block.filter(function (t) {
@@ -862,7 +902,7 @@ function skipSourceGaps(lines, state) {
       });
       out = out.concat(block);
     } else {
-      if (pending && !has(gaps.tag, line)) gaps.tag[line] = 1;
+      if (pending && !has(gaps.tag, id)) gaps.tag[id] = 1;
       pending = !1;
       out = out.concat(block, line);
     }
@@ -995,6 +1035,8 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
      (24/7 y normales) y nunca a VOD, ENDLIST ni reproducción no en vivo. */
   if (!finite && !isMaster && state && state.isLive) {
     var segKeys = [],
+      segIds = segmentIds(n, state),
+      known = -1,
       k2,
       key,
       firstKey,
@@ -1010,7 +1052,7 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
            estable entre refrescos. */
         if (!Object.prototype.hasOwnProperty.call(occ, s2)) occ[s2] = 0;
         occ[s2]++;
-        segKeys.push(occ[s2] > 1 ? s2 + "#" + occ[s2] : s2);
+        segKeys.push(occ[s2] > 1 ? s2 + "#" + occ[s2] : segIds[s2] || s2);
       }
       if (0 === s2.indexOf("#EXT-X-MEDIA-SEQUENCE:")) msLineAt = i2;
     }
@@ -1022,6 +1064,16 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
           ? parseInt(n[msLineAt].slice(22), 10) || 0
           : 0;
       }
+      /* Un servidor algo atrasado puede traer delante un segmento que nunca se
+         vio: es mas viejo que los conocidos, no el mas nuevo. */
+      for (k2 = 0; k2 < segKeys.length && known < 0; k2++)
+        if (Object.prototype.hasOwnProperty.call(seqState.hlsSeqMap, segKeys[k2]))
+          known = k2;
+      for (k2 = known - 1; k2 >= 0; k2--)
+        seqState.hlsSeqMap[segKeys[k2]] = Math.max(
+          0,
+          seqState.hlsSeqMap[segKeys[k2 + 1]] - 1
+        );
       for (k2 = 0; k2 < segKeys.length; k2++) {
         key = segKeys[k2];
         if (!Object.prototype.hasOwnProperty.call(seqState.hlsSeqMap, key))
@@ -1072,7 +1124,7 @@ function rewriteHlsManifest(e, t, r, is247, isFirst, state) {
       var gapTags = (seqState.hlsGaps && seqState.hlsGaps.tag) || {};
       for (i2 = n.length - 1; i2 >= 0; i2--) {
         s2 = n[i2] || "";
-        if (!s2 || "#" === s2.charAt(0) || 1 !== gapTags[s2]) continue;
+        if (!s2 || "#" === s2.charAt(0) || 1 !== gapTags[segIds[s2] || s2]) continue;
         for (k2 = i2; k2 > 0; k2--)
           if (
             0 !== (n[k2 - 1] || "").indexOf("#EXTINF") &&
@@ -1582,6 +1634,17 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               /* Con los dos protocolos caídos no se repite la prueba en cada
                  refresco: solo alargaría la espera. */
               r._protoRetryAt = Date.now() + PROTOCOL_RETRY_MS;
+              /* Un corte suelto se repite una vez en el servidor original. Ir
+                 al respaldo y volver hace retroceder la secuencia HLS, y eso
+                 congela el reproductor. */
+              if (
+                !t.headersSent &&
+                r.isLive &&
+                "tiempo agotado" !== (o && o.message)
+              ) {
+                p();
+                return forward(e, t, r, n, resignTried, backupTries, refreshTried);
+              }
             }
             /* Solo los manifiestos rotan a los hosts de respaldo del portal.
                Los segmentos /hls/ nunca: esos hosts no sirven la ruta del

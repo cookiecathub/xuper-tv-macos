@@ -30,9 +30,17 @@ let seq = 100;
 let up = { http: true, https: false };
 let hits = { http: 0, https: 0 };
 let agent = "";
+let dropNext = false;
+let backupHits = 0;
 const cdn = http.createServer((req, res) => {
   const kind = req.headers["x-tls"] ? "https" : "http";
   hits[kind]++;
+  if (/^\/backup\//.test(req.url)) backupHits++;
+  if (dropNext && kind === "http") {
+    dropNext = false;
+    return req.socket.destroy();
+  }
+  if (up.main === false && /^\/live\//.test(req.url)) return req.socket.destroy();
   if (!up[kind]) return req.socket.destroy();
   if (/\.ts$/.test(req.url)) {
     agent = req.url;
@@ -65,6 +73,27 @@ cdn.listen(0, "127.0.0.1", () =>
         proxy.baseUrl() + "/media/" +
         proxy.add(base + name, {}, 0, "127.0.0.1", [], true, false, null, tsExt) +
         "/stream.m3u8";
+
+      // A single drop is retried on the same server. Moving to the backup and
+      // back would make the sequence go backwards and freeze the player.
+      const root = "http://cdn.test:" + cdn.address().port;
+      const main = proxy.baseUrl() + "/media/" +
+        proxy.add(root + "/live/m.m3u8", {}, 0, "127.0.0.1", [root + "/backup/m.m3u8"], true) +
+        "/stream.m3u8";
+      let previous = sequence(await get(main));
+      dropNext = true;
+      for (let i = 0; i < 3; i++) {
+        const next = sequence(await get(main));
+        assert.ok(next > previous, "sequence " + previous + " -> " + next);
+        previous = next;
+      }
+      assert.equal(backupHits, 0);
+
+      // The backup is still used when the main server is really down.
+      up = { http: true, https: false, main: false };
+      await get(main);
+      assert.ok(backupHits > 0);
+      up = { http: true, https: false };
 
       // One dropped connection on an HTTP only CDN.
       let url = open("a.m3u8");
