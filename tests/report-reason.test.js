@@ -42,22 +42,48 @@ test('the report keeps the newest events and folds quick channel changes', funct
   assert.equal(list[13].skipped, undefined, 'the source list is not modified');
 });
 
-test('choosing a reason stores it, closes the question and sends once', function () {
-  var box = setup();
-  var panel = element('div'), back = element('div'), sent = 0;
-  box.xAskReportReason(panel, back, function () { sent++; });
-  var question = panel.children[0];
-  var options = question.children.filter(function (c) { return /focusable/.test(c.className) && !/cancel/.test(c.className); });
-  assert.equal(options.length, box.REPORT_REASONS.length);
-  assert.equal(box.focus, options[0]);
-  options[0]._onMove('right');
-  assert.equal(box.focus, options[1]);
-  options[1]._onMove('down');
-  assert.equal(box.focus, options[3]);
-  options[3]._activate();
-  assert.equal(box.Xa.reason, box.REPORT_REASONS[3]);
-  assert.equal(panel.children.length, 0);
-  assert.equal(sent, 1);
+function ask(box) {
+  var ui = { panel: element('div'), back: element('div'), sent: 0 };
+  box.xAskReportReason(ui.panel, ui.back, function () { ui.sent++; });
+  ui.all = function () { return ui.panel.children[0].children; };
+  ui.option = function (text) { return ui.all().filter(function (c) { return c.textContent === text; })[0]; };
+  ui.sendButton = function () { return ui.all().filter(function (c) { return /dg-reason-send/.test(c.className); })[0]; };
+  ui.marked = function () {
+    return ui.all().filter(function (c) { return /is-marked/.test(c.className); }).map(function (c) { return c.textContent; });
+  };
+  return ui;
+}
+
+test('several reasons go in one report', function () {
+  var box = setup(), ui = ask(box), names = box.REPORT_REASONS;
+  assert.equal(box.focus, ui.option(names[0]));
+  box.focus._activate();
+  box.focus._onMove('right');
+  box.focus._onMove('down');
+  assert.equal(box.focus, ui.option(names[3]));
+  box.focus._activate();
+  assert.equal(ui.sent, 0, 'marking does not send');
+  assert.deepEqual(ui.marked(), [names[0], names[3]]);
+  ui.option(names[7])._activate();
+  ui.option(names[7])._activate();
+  assert.deepEqual(ui.marked(), [names[0], names[3]], 'a second press removes the mark');
+  for (var n = 0; n < 5; n++) box.focus._onMove('down');
+  assert.equal(box.focus, ui.sendButton());
+  box.focus._activate();
+  assert.equal(ui.sent, 1);
+  assert.equal(ui.panel.children.length, 0);
+  assert.equal(box.focus, ui.back);
+  assert.equal(box.Xa.reason, names[0] + '; ' + names[3]);
+});
+
+test('nothing is sent until something is marked, except "Ninguno"', function () {
+  var box = setup(), ui = ask(box);
+  ui.sendButton()._activate();
+  assert.equal(ui.sent, 0);
+  assert.equal(ui.panel.children.length, 1);
+  ui.option('Ninguno, solo envío el reporte')._activate();
+  assert.equal(ui.sent, 1);
+  assert.equal(box.Xa.reason, 'Ninguno, solo envío el reporte');
 });
 
 test('the cancel button closes the question without sending', function () {
@@ -72,6 +98,19 @@ test('the cancel button closes the question without sending', function () {
   assert.equal(panel.children.length, 0);
   assert.equal(box.focus, back);
   assert.equal(sent, 0);
+});
+
+test('"Otro problema" asks for one more detail and keeps the other marks', function () {
+  var box = setup(), ui = ask(box), first = box.REPORT_REASONS[0];
+  ui.option(first)._activate();
+  ui.option('Otro problema')._activate();
+  assert.equal(ui.panel.children.length, 1);
+  ui.option('Se escucha un canal de fondo')._activate();
+  assert.equal(ui.sent, 0);
+  assert.deepEqual(ui.marked(), [first, 'Otro problema']);
+  assert.equal(box.focus, ui.option('Otro problema'));
+  ui.sendButton()._activate();
+  assert.equal(box.Xa.reason, first + '; Otro problema: Se escucha un canal de fondo');
 });
 
 test('Back closes the question instead of leaving the section', function () {

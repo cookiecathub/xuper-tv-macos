@@ -10,7 +10,7 @@ const cut = (name) => {
   return from < 0 ? "" : src.slice(from, src.indexOf("\n}\n", from) + 3);
 };
 const rewrite = new Function("hlsChildUrl",
-  cut("skipSourceGaps") + cut("rewriteHlsManifest") + "return rewriteHlsManifest;")((t, base, u) => "/hls/" + u);
+  cut("fromBase64Url") + cut("segmentIds") + cut("skipSourceGaps") + cut("rewriteHlsManifest") + "return rewriteHlsManifest;")((t, base, u) => "/hls/" + u);
 
 /* [start in ms, duration]: segment 5 hides a 54 s jump, as recorded on A&E FHD. */
 const GAP = [[0, 5], [5000, 5], [10000, 5], [15000, 5], [20000, 5], [79000, 1], [80000, 5], [85000, 5], [90000, 5],

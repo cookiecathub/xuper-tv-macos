@@ -659,7 +659,8 @@ function startHttpApi() {
                   a2.backupUrls,
                   !0,
                   is247,
-                  liveSign
+                  liveSign,
+                  !!r.tsExt
                 );
                 a2.proxyPath = proxy.baseUrl() + "/media/" + s4 + "/stream.m3u8";
                 a2.isHls = !0;
@@ -695,7 +696,7 @@ function startHttpApi() {
                 if (pErr) return fail(e, pErr);
                 var chName = String(r.name || tvCode || "");
                 var is247 = /24[\s\/-]?7/i.test(chName);
-                var tToken = proxy.add(tvRes.url, tvRes.headers || {}, 0, ip, null, !0, is247);
+                var tToken = proxy.add(tvRes.url, tvRes.headers || {}, 0, ip, null, !0, is247, null, !!r.tsExt);
                 respond(e, null, {
                   url: tvRes.url,
                   proxyPath: proxy.baseUrl() + "/media/" + tToken + "/stream.m3u8",
@@ -715,6 +716,7 @@ function startHttpApi() {
       }
 
       if (r.streamUrl) {
+        var wantsTs = !!r.tsExt;
         var a = r.streamUrl,
           s = urlmod.parse(a || "").hostname || "",
           t = function (r) {
@@ -723,7 +725,7 @@ function startHttpApi() {
                 return respond(e, null, { url: a, proxyPath: a, isHls: !0 });
               var chName = String((r && r.name) || "");
               var is247 = /24[\s\/-]?7/i.test(chName);
-              var t = proxy.add(a, {}, 0, r, null, !0, is247);
+              var t = proxy.add(a, {}, 0, r, null, !0, is247, null, wantsTs);
               respond(e, null, {
                 url: a,
                 proxyPath: proxy.baseUrl() + "/media/" + t + "/stream.m3u8",

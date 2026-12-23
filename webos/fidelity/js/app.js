@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.174";
+  var APP_VERSION = "3.1.175";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -2190,6 +2190,7 @@
     if (
       (n && n.classList.add("is-active"),
         (X.screen = e),
+        syncPreviewScreen(e),
         "player" !== e && X.episodeBrowserOpen && zn(!0),
         "player" !== e && X.categoryPickerOpen && ur(!0),
         "player" !== e && "detail" !== e)
@@ -4422,7 +4423,63 @@
     Yt("Mostrando todos los canales");
     returnFocus && rt(returnFocus);
   }
+  var previewLeft = !1,
+    previewTimer = null,
+    previewRetryKey = "",
+    previewRetries = 0;
+  /* La vista previa solo vive en la pestaña TV de Inicio. Sin esto seguía
+     sonando y descargando de fondo en Cuenta, Buscar o una ficha. */
+  function syncPreviewScreen(screen) {
+    if ("home" !== screen) {
+      if (Vt || Rt) {
+        previewLeft = !0;
+        jt();
+      }
+    } else if (previewLeft) {
+      previewLeft = !1;
+      0 === X.tab && Wt(F[X.channel]);
+    }
+  }
+  /* Recupera una vista previa congelada pidiendo la señal de nuevo. No toca
+     currentTime y se limita a 2 intentos seguidos por canal. */
+  function watchPreview(channel, run) {
+    var last = -1,
+      since = -1,
+      still = 0,
+      noted = !1,
+      key = channel.channelCode || channel.streamUrl;
+    if (previewRetryKey !== key) {
+      previewRetryKey = key;
+      previewRetries = 0;
+    }
+    previewTimer && clearTimeout(previewTimer);
+    var check = function () {
+      previewTimer = null;
+      if (run !== Nt || !Ot) return;
+      var at = Number(Ot.currentTime) || 0;
+      if (!noted) {
+        noted = !0;
+        logLive("vista", Ot, channel.name);
+      }
+      if (document.hidden || (Ot.paused && at > 0)) still = 0;
+      else if (at > last + 0.5) {
+        still = 0;
+        since < 0 && (since = at);
+        at > since + 30 && (previewRetries = 0);
+      } else if (++still >= 2) {
+        if (previewRetries >= 2) return;
+        previewRetries++;
+        logLive("vista-stall", Ot, channel.name);
+        jt();
+        return void Wt(channel, !0);
+      }
+      last = at;
+      previewTimer = setTimeout(check, 1e4);
+    };
+    previewTimer = setTimeout(check, 1e4);
+  }
   function jt() {
+    previewTimer && (clearTimeout(previewTimer), (previewTimer = null));
     if (
       (Nt++,
         (Vt = ""),
@@ -4440,7 +4497,7 @@
       } catch (e) { }
     }
   }
-  function Wt(e) {
+  function Wt(e, force) {
     (Rt && clearTimeout(Rt),
       (Rt = setTimeout(function () {
         ((Rt = null),
@@ -4453,6 +4510,7 @@
               0 === X.tab
             ) {
               var t = e.channelCode || e.streamUrl;
+              var ask = e;
               if (
                 t !== Vt ||
                 !ie ||
@@ -4467,8 +4525,8 @@
                   P(
                     "resolveLive",
                     e.streamUrl
-                      ? { streamUrl: e.streamUrl }
-                      : { channelCode: e.channelCode },
+                      ? { streamUrl: e.streamUrl, tsExt: liveTsExt, force: force ? 1 : 0 }
+                      : { channelCode: e.channelCode, tsExt: liveTsExt, force: force ? 1 : 0 },
                     function (e, t) {
                       if (a === Nt && "home" === X.screen && 0 === X.tab) {
                         !e && t && D("live", t);
@@ -4510,6 +4568,7 @@
                           Ot.removeAttribute("muted");
                           Ot.setAttribute("type", "application/x-mpegurl");
                           ((Ot.src = i), Ot.load());
+                          watchPreview(ask, a);
                           var n = Ot.play();
                           n && n.catch && n.catch(function () { });
                         } catch (e) {
@@ -9762,6 +9821,9 @@
                       " — " +
                       Ga(n[r])
                     );
+                  var vodLines = vodLogLines();
+                  if (vodLines.length)
+                    t.push("", "PELICULAS Y SERIES (ultimas fallas):", "  " + vodLines.join("\n  "));
                   var lg = xReportEvents(e.liveLog || [], 14);
                   if (lg.length) {
                     t.push("");
@@ -10823,43 +10885,97 @@
     "Otro problema",
     "Ninguno, solo envío el reporte"
   ];
+  var REPORT_OTHER = "Otro problema",
+    REPORT_OTHER_REASONS = [
+      "Se escucha un canal de fondo",
+      "No me deja iniciar sesión",
+      "Problema con el control remoto",
+      "No encuentro un canal o título",
+      "Se ve mal o cortado en la pantalla",
+      "No se puede actualizar la app",
+      "Problema con favoritos o historial",
+      "Es otra cosa"
+    ];
   /* Pregunta qué pasó antes de enviar: un reporte sano y sin explicación no
      permite saber qué revisar. */
   function xCloseReportReason(panel) {
+    panel.classList && panel.classList.remove("is-asking");
     for (var c = panel.children.length - 1; c >= 0; c--)
       if (panel.children[c].className === "dg-reasons") panel.removeChild(panel.children[c]);
   }
-  function xAskReportReason(panel, returnTo, send) {
+  function xAskReportReason(panel, returnTo, send, picked, detail) {
+    var reasons = detail ? REPORT_OTHER_REASONS : REPORT_REASONS,
+      last = REPORT_REASONS.length - 1,
+      box = e("div", "dg-reasons"),
+      options = [],
+      sendBtn = null,
+      startAt = 0;
+    /* Posición -> texto que irá en el reporte. */
+    picked = picked || {};
     xCloseReportReason(panel);
-    var box = e("div", "dg-reasons"),
-      options = [];
     i(box, 0, 134, 1478, 860);
-    box.appendChild(i(e("div", "dg-reasons-title", "¿Qué te pasó?"), 52, 40, 900, 60));
-    var cancel = e("div", "dg-reason dg-reason-cancel focusable", "Cancelar");
-    i(cancel, 1212, 36, 220, 68);
-    cancel._activate = cancel._cancel = function () {
+    box.appendChild(
+      i(
+        e("div", "dg-reasons-title", detail ? "¿Cuál de estos se parece más?" : "¿Qué te pasó? Marca todo lo que te pase"),
+        52, 40, 1130, 60
+      )
+    );
+    var close = function () {
       xCloseReportReason(panel);
       rt(returnTo);
     };
+    var finish = function (reason) {
+      Xa.reason = reason;
+      close();
+      send();
+    };
+    var chosen = function () {
+      var out = [];
+      for (var n = 0; n < REPORT_REASONS.length; n++) picked[n] && out.push(picked[n]);
+      return out;
+    };
+    var paint = function (option, on) {
+      option.className = option.className.replace(/ is-marked/g, "") + (on ? " is-marked" : "");
+    };
+    var refresh = function () {
+      if (!sendBtn) return;
+      var ready = chosen().length > 0;
+      sendBtn.textContent = ready ? "Enviar reporte" : "Marca al menos una opción";
+      sendBtn.className = sendBtn.className.replace(/ is-ready/g, "") + (ready ? " is-ready" : "");
+    };
+    var cancel = e("div", "dg-reason dg-reason-cancel focusable", "Cancelar");
+    i(cancel, 1212, 36, 220, 68);
+    cancel._activate = cancel._cancel = close;
     cancel._onMove = function (dir) {
       if ("down" === dir) rt(options[1]);
       return !0;
     };
     box.appendChild(cancel);
-    for (var n = 0; n < REPORT_REASONS.length; n++)
+    for (var n = 0; n < reasons.length; n++)
       (function (index) {
-        var option = e("div", "dg-reason focusable", REPORT_REASONS[index]);
+        var option = e("div", "dg-reason focusable" + (detail ? "" : " dg-reason-check"), reasons[index]);
         i(option, index % 2 ? 752 : 52, 136 + Math.floor(index / 2) * 100, 680, 80);
-        option._cancel = cancel._cancel;
+        option._cancel = close;
         option._activate = function () {
-          Xa.reason = REPORT_REASONS[index];
-          xCloseReportReason(panel);
-          rt(returnTo);
-          send();
+          if (detail) {
+            picked[REPORT_REASONS.indexOf(REPORT_OTHER)] = REPORT_OTHER + ": " + reasons[index];
+            return xAskReportReason(panel, returnTo, send, picked);
+          }
+          if (index === last) return finish(reasons[index]);
+          if (picked[index]) delete picked[index];
+          else if (reasons[index] === REPORT_OTHER)
+            return xAskReportReason(panel, returnTo, send, picked, !0);
+          else picked[index] = reasons[index];
+          paint(option, !!picked[index]);
+          refresh();
         };
         option._onMove = function (dir) {
           if ("up" === dir && index < 2) {
             rt(cancel);
+            return !0;
+          }
+          if ("down" === dir && !options[index + 2] && sendBtn) {
+            rt(sendBtn);
             return !0;
           }
           var next =
@@ -10871,11 +10987,31 @@
           options[next] && rt(options[next]);
           return !0;
         };
+        if (!detail && picked[index]) {
+          paint(option, !0);
+          reasons[index] === REPORT_OTHER && (startAt = index);
+        }
         box.appendChild(option);
         options.push(option);
       })(n);
+    if (!detail) {
+      sendBtn = e("div", "dg-reason dg-reason-send focusable", "");
+      i(sendBtn, 52, 656, 1380, 80);
+      sendBtn._cancel = close;
+      sendBtn._activate = function () {
+        var list = chosen();
+        list.length && finish(list.join("; "));
+      };
+      sendBtn._onMove = function (dir) {
+        "up" === dir && rt(options[options.length - 2]);
+        return !0;
+      };
+      box.appendChild(sendBtn);
+      refresh();
+    }
     panel.appendChild(box);
-    rt(options[0]);
+    panel.classList && panel.classList.add("is-asking");
+    rt(options[startAt]);
   }
   /* Los eventos más recientes son los que explican la falla. Los cambios
      rápidos de canal se resumen en uno para que no los desplacen. */
@@ -15002,7 +15138,10 @@
          capítulo realmente haya corrido antes de saltar al siguiente. */
       chapterLoadedAt = Date.now();
       "vod" === X.playerMode && xMarkLoaded();
-      "live" === X.playerMode && resetLiveLatencyGuard();
+      watchVodStart(e);
+      liveNoStart = !1;
+      "live" === X.playerMode &&
+        (resetLiveLatencyGuard(), watchLiveStall(liveStartDelay(), 1));
       var i = /^(http:\/\/127\.0\.0\.1:\d+)/.exec(e);
       if ((i && (mr = i[1]), kr(e))) {
         br = e.split("?")[0];
@@ -15049,6 +15188,7 @@
                   var seekKey = wkey + "|" + wdSeek;
                   if (smoothSeekRetryKey !== seekKey) {
                     smoothSeekRetryKey = seekKey;
+                    logVod("Fluido no arrancó", "al adelantar");
                     xSmoothExit = {
                       reason: "timeout_seek_retry",
                       container: _r(),
@@ -15069,6 +15209,7 @@
                     return;
                   }
                 }
+                logVod("Fluido no arrancó");
                 (console.warn(
                   "[relay] Watchdog: Modo Fluido no arrancó en " +
                     wdMs / 1e3 +
@@ -15123,7 +15264,7 @@
             ? "video/mp4"
             : "video/mp2t";
       ((xe.onerror = function () {
-        (Gn(), Nr(), logLive("err"));
+        (Gn(), Nr(), "vod" === X.playerMode ? logVod("error") : logLive("err"));
         var t = xe.error && xe.error.code;
         /* TV en vivo: un fallo del decodificador (err=3) o de red (err=2) no
            debe dejar el canal parado. Se recarga la señal con un token nuevo,
@@ -15331,6 +15472,7 @@
           xNextCopy()
         )
           return;
+        logVod("no se pudo abrir");
         ((X.streamError =
           "No se pudo abrir el stream (código " +
           (t || "error") +
@@ -15401,7 +15543,7 @@
               (ptP.firstFrameMs = Date.now() - ptP.playT0);
           } catch (e) { }
           (clearLiveStallWatch(),
-            "live" === X.playerMode && logLive("play"),
+            "live" === X.playerMode && (logLive("play"), rememberLiveTs()),
             "live" === X.playerMode &&
             (resetLiveLatencyGuard(),
               (liveStallLastTime = Number(xe.currentTime) || 0)),
@@ -15615,6 +15757,7 @@
                         }
                         return;
                       }
+                      logVod("sin imagen", "solo audio");
                       if (0 === xvNoVideoTry && xIsLegacyTv()) {
                         xvNoVideoTry = 1;
                         X.forceAvc = !0;
@@ -15712,6 +15855,7 @@
                           vodStutterFixes < 6
                         ) {
                           vodStutterFixes++;
+                          logVod("tirones");
                           vodStutterCooldown = stNow + 6e4;
                           /* El primer rescate renueva la conexión (barato). Si
                              los tirones vuelven, el segundo además pide audio
@@ -15789,6 +15933,7 @@
                         vodFreezeFixes < 6
                       ) {
                         vodFreezeFixes++;
+                        logVod("congelado");
                         vodFreezeCooldown = fzNow + 9e4;
                         vodFreezeTime = -1;
                         console.warn(
@@ -15855,10 +16000,11 @@
           /* Solo el aviso visual, como en la 2.2.77. Aquí NO se arma el
              vigilante: "waiting" se dispara de forma normal entre segmentos
              de una señal en vivo. */
-          Pr("Cargando vídeo…");
+          watchVodWait();
+          liveNoStart || Pr("Cargando vídeo…");
         }),
         (xe.onstalled = function () {
-          Pr("Conectando…");
+          liveNoStart || Pr("Conectando…");
         }));
       /* Cambiar de canal reutiliza el mismo <video>. En el reproductor nativo de
          webOS dejar la señal anterior decodificando mientras entra la nueva
@@ -16084,6 +16230,7 @@
         }
         if (resErr || !n || !1 === n.returnValue)
           return (
+            logVod("sin señal", Ka(svcError || "")),
             (X.streamError =
               "No se pudo resolver el título" +
               (svcError ? ": " + svcError : "")),
@@ -16366,23 +16513,135 @@
     vodFreezeCooldown = 0;
   /* Registro de eventos de TV en vivo: se envía al servicio (método liveLog)
      para que el diagnóstico diga si el corte fue de red o del reproductor. */
-  function logLive(ev) {
+  /* Últimas fallas de películas y series para el reporte de soporte. Solo
+     anota: nunca cambia la reproducción. Se guarda en el televisor porque el
+     reporte suele enviarse después de reabrir la app, y sin el título. */
+  var VOD_LOG_KEY = "xuper_vod_log_v1",
+    VOD_LOG_DAYS = 7,
+    vodStartTimer = null,
+    vodWaitTimer = null;
+  function readVodLog() {
     try {
-      var b = xe && xe.buffered;
+      var list = JSON.parse(localStorage.getItem(VOD_LOG_KEY) || "[]");
+      return list instanceof Array ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+  function logVod(ev, detail) {
+    try {
+      if ("vod" !== X.playerMode) return;
+      var list = readVodLog(),
+        last = list[list.length - 1],
+        smooth = "normal" !== (X.streamMode || "normal"),
+        ff = (window.__xuperTiming || {}).firstFrameMs,
+        item = {
+          ev: ev,
+          at: Date.now(),
+          v: APP_VERSION,
+          k: x(X.playerItem) ? "serie" : "película",
+          m: smooth ? "Fluido " + _r() : "Normal",
+          t: Math.floor(Vr()),
+          rs: (xe && xe.readyState) || 0,
+          err: (xe && xe.error && xe.error.code) || 0,
+          img: (xe && xe.videoWidth > 0) || ff >= 0 ? 1 : 0,
+          d: String(detail || "").slice(0, 60)
+        };
+      /* Una misma falla deja una sola línea: la final reemplaza al error previo. */
+      vodStartTimer && clearTimeout(vodStartTimer);
+      vodStartTimer = null;
+      if (
+        last &&
+        item.at - last.at < 1e4 &&
+        (last.ev === ev || ("error" === last.ev && "no se pudo abrir" === ev))
+      ) list.pop();
+      list.push(item);
+      localStorage.setItem(VOD_LOG_KEY, JSON.stringify(list.slice(-8)));
+    } catch (e) { }
+  }
+  function vodLogLines() {
+    var list = readVodLog(),
+      out = [],
+      now = Date.now();
+    for (var n = 0; n < list.length; n++) {
+      var it = list[n] || {},
+        mins = Math.max(0, Math.round((now - (it.at || 0)) / 6e4)),
+        sec = it.t % 60;
+      if (mins > VOD_LOG_DAYS * 1440) continue;
+      out.push(
+        it.ev + " | " + it.k + " | " + it.m +
+          " | min " + Math.floor(it.t / 60) + ":" + (sec < 10 ? "0" : "") + sec +
+          " | err=" + it.err + " rs=" + it.rs +
+          (it.img ? "" : " | sin imagen") +
+          (it.d ? " | " + it.d : "") +
+          " | hace " + (mins < 60 ? mins + " min" : mins < 2880 ? Math.round(mins / 60) + " h" : Math.round(mins / 1440) + " días") +
+          " | v" + it.v
+      );
+    }
+    return out.slice(-6);
+  }
+  function watchVodStart(url) {
+    vodStartTimer && clearTimeout(vodStartTimer);
+    vodStartTimer = null;
+    if ("vod" !== X.playerMode) return;
+    vodStartTimer = setTimeout(function () {
+      vodStartTimer = null;
+      if (gr !== url || "player" !== X.screen || !xe) return;
+      (window.__xuperTiming || {}).firstFrameMs >= 0 || logVod("no abre");
+    }, 25e3);
+  }
+  function watchVodWait() {
+    if ("vod" !== X.playerMode || !xe) return;
+    var url = gr,
+      at = xe.currentTime || 0;
+    vodWaitTimer && clearTimeout(vodWaitTimer);
+    vodWaitTimer = setTimeout(function () {
+      vodWaitTimer = null;
+      if (gr !== url || "player" !== X.screen || !xe || xe.paused) return;
+      if (!((window.__xuperTiming || {}).firstFrameMs >= 0)) return;
+      Math.abs((xe.currentTime || 0) - at) < 0.5 && logVod("se quedó cargando");
+    }, 12e3);
+  }
+  var LIVE_TS_KEY = "xuper_live_ts_v1",
+    liveNoStart = !1,
+    liveTsExt = 0;
+  try {
+    liveTsExt = "1" === localStorage.getItem(LIVE_TS_KEY) ? 1 : 0;
+  } catch (e) { }
+  /* Reproductor nativo de webOS 1/2. El motor descarta los televisores nuevos
+     que informan el firmware ("1.4") en lugar de la plataforma. */
+  function isOldLivePlayer() {
+    var ver = xWebosVersion(),
+      cm = /Chrome\/(\d+)/i.exec(String(navigator.userAgent || ""));
+    return ver > 0 && ver < 3 && !(cm && parseInt(cm[1], 10) >= 38);
+  }
+  function liveStartDelay() {
+    return isOldLivePlayer() ? 15e3 : 25e3;
+  }
+  function rememberLiveTs() {
+    if (!liveTsExt) return;
+    try {
+      localStorage.setItem(LIVE_TS_KEY, "1");
+    } catch (e) { }
+  }
+  function logLive(ev, el, name) {
+    try {
+      var xv = el || xe,
+        b = xv && xv.buffered;
       liveLogBuf.push({
         ev: ev,
-        t: Math.round((Number(xe && xe.currentTime) || 0) * 10) / 10,
-        rs: (xe && xe.readyState) || 0,
+        t: Math.round((Number(xv && xv.currentTime) || 0) * 10) / 10,
+        rs: (xv && xv.readyState) || 0,
         err:
           "zap" === ev && (!xe || !xe.getAttribute("src"))
             ? 0
-            : (xe && xe.error && xe.error.code) || 0,
+            : (xv && xv.error && xv.error.code) || 0,
         buf: b && b.length ? Math.round(b.end(b.length - 1)) : 0,
         /* Rango del buffer y estado de red: solo diagnóstico, permite ver si
            el congelamiento es un hueco de buffer (b0) o una espera de red. */
         b0: b && b.length ? Math.round(b.start(b.length - 1)) : 0,
-        ns: (xe && xe.networkState) || 0,
-        ch: String((F[X.channel] && F[X.channel].name) || "").slice(0, 40),
+        ns: (xv && xv.networkState) || 0,
+        ch: String(name || (F[X.channel] && F[X.channel].name) || "").slice(0, 40),
       });
       if (liveLogBuf.length > 60) liveLogBuf.shift();
       liveLogTimer ||
@@ -16446,7 +16705,7 @@
       )
         return;
       var cur = Number(xe.currentTime) || 0;
-      if (xe.paused) {
+      if (xe.paused && !(mark && !liveUserPaused && xe.readyState < 2)) {
         /* Pausa pedida por el espectador: se respeta. Si el televisor se
            pausó solo (vacío de buffer), se reanuda una vez. */
         if (!liveUserPaused) {
@@ -16456,7 +16715,7 @@
             logLive("resume");
           } catch (e) { }
         }
-        watchLiveStall(delay);
+        watchLiveStall(delay, mark);
         return;
       }
       if (cur > liveWatchSample + 0.8) {
@@ -16486,12 +16745,30 @@
           return;
         } catch (e) { }
       }
+      /* `mark` vale 1 o 2 mientras el canal todavía no arrancó. Si ya está
+         recibiendo vídeo se le da un plazo más antes de recargar. */
+      if (1 === mark && end > cur) {
+        watchLiveStall(delay, 2);
+        return;
+      }
       if (liveStallRetries < 2) {
+        if (mark && !liveTsExt && isOldLivePlayer()) {
+          liveTsExt = 1;
+          logLive("ts");
+        }
         liveStallRetries++;
         resetLiveLatencyGuard();
         logLive("stall" + (xe.readyState || 0));
         logLive("reload");
         to(F[X.channel], !0, !0);
+        return;
+      }
+      if (mark) {
+        logLive("nostart" + (xe.readyState || 0));
+        /* El aviso final no debe taparse con "Conectando…". */
+        liveNoStart = !0;
+        Dr();
+        jr("El canal no responde. Prueba con otro canal o vuelve a intentarlo más tarde.");
         return;
       }
       logLive("freeze" + (xe.readyState || 0));
@@ -16536,8 +16813,8 @@
           P(
             "resolveLive",
             e.streamUrl
-              ? { streamUrl: e.streamUrl, channelCode: e.channelCode || "", force: force ? 1 : 0, name: e.name || "" }
-              : { channelCode: e.channelCode, force: force ? 1 : 0, name: e.name || "" },
+              ? { streamUrl: e.streamUrl, channelCode: e.channelCode || "", force: force ? 1 : 0, name: e.name || "", tsExt: liveTsExt }
+              : { channelCode: e.channelCode, force: force ? 1 : 0, name: e.name || "", tsExt: liveTsExt },
             function (errLive, resPayload) {
               if (t === Zr) {
                 if (errLive || !resPayload || !1 === resPayload.returnValue) {
