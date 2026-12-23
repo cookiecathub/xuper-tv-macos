@@ -7724,6 +7724,10 @@
         }));
   }
   window.openMovieDetail = ba;
+  /* El portal separa países y nombres con comas sin espacio. */
+  function spacedList(value) {
+    return String(value || "").replace(/\s*,\s*/g, ", ");
+  }
   function getBaseSeriesTitle(t) {
     if (!t) return "";
     return t.replace(/\s*(?:T\d+|S\d+|Temporada\s*\d+|Season\s*\d+).*$/i, "").trim().toLowerCase();
@@ -7910,7 +7914,7 @@
     var qBadge = e("span", "detail-badge detail-badge-quality", "4K UHD");
     metaWrap.appendChild(qBadge);
     if (n.country && "—" !== n.country) {
-      metaWrap.appendChild(e("span", "detail-badge detail-badge-country", n.country));
+      metaWrap.appendChild(e("span", "detail-badge detail-badge-country", spacedList(n.country)));
     }
     oe.appendChild(metaWrap);
     if (n.tagline && "—" !== n.tagline && n.tagline !== n.title) {
@@ -7930,7 +7934,10 @@
       c || (c = 1);
       var v =
         n.updateCount || n.volumeCount || (n.episodes ? n.episodes.length : 0);
-      v && oe.appendChild(e("div", "detail-update", "Temporada " + c + "  ·  " + v + " Episodios"));
+      v && metaWrap.insertBefore(
+        e("span", "detail-badge detail-badge-season", "Temporada " + c + " · " + v + (1 === Number(v) ? " episodio" : " episodios")),
+        qBadge
+      );
     }
 
     var f = e("div", "detail-genres");
@@ -7952,6 +7959,7 @@
         det.classList.toggle("is-synopsis-open", isOpen);
         moreBtn.textContent = isOpen ? "Menos" : "Más";
       };
+      w.classList.add("has-more");
       w.appendChild(moreBtn);
     }
     oe.appendChild(w);
@@ -7961,13 +7969,13 @@
       if (hasDirector) {
         var g = e("div", "detail-row");
         g.appendChild(e("span", "label", "Director : "));
-        g.appendChild(e("span", "val", n.director));
+        g.appendChild(e("span", "val", spacedList(n.director)));
         cred.appendChild(g);
       }
       if (hasActors) {
         var b = e("div", "detail-row");
         b.appendChild(e("span", "label", "Reparto : "));
-        b.appendChild(e("span", "val", n.actors));
+        b.appendChild(e("span", "val", spacedList(n.actors)));
         cred.appendChild(b);
       }
       oe.appendChild(cred);
@@ -8400,6 +8408,7 @@
           relHeight = 36,
           relFont = 30,
           gridTop = relTop + 42;
+        de.classList[n || hasSeasonUi ? "add" : "remove"]("has-selectors");
         var m = e("div", "detail-related", "Quizás te guste");
         m.style.top = relTop + "px";
         m.style.fontSize = relFont + "px";
