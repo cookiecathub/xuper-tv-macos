@@ -422,7 +422,7 @@ live: **el port reutiliza la barra live como aproximación documentada**.
 | Clase / vista APK | Responsabilidad | Implementación en el port |
 | --- | --- | --- |
 | `HomeActivity` | Pager + pestañas + notificaciones | `#screen-home` + `buildHome()` |
-| `HomeLiveRootView` | Vídeo, lista y botones rápidos | `.live-main`, `.live-list`, `.live-fast` |
+| `HomeLiveRootView` | Vídeo, lista, botones rápidos y recientes | `.live-main`, `.live-list`, `.live-fast`, `.live-recent` |
 | `MemoryListView` | Lista de canales no enfocable | `.live-list` (foco gestionado por JS) |
 | `FocusBorderView` | Zona de foco invisible | `.live-focus` |
 | `PosterView` | Póster + foco + título | `.poster` (+ `makePoster()`) |

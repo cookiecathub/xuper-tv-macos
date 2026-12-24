@@ -3,7 +3,7 @@
   "name": "XuperTV",
   "minWebos": "1.0.0",
   "ipkUrl": "https://github.com/cristianco7/XUPER-HYDRA-PORT-WEBOS/releases/download/v3.1.179/com.webosflux.xuptertv.fidelity_3.1.179_all.ipk",
-  "sha256": "40d12fe0a2c5f409b0d2d8b9fe97d18b40459bbd685b490a1763ecfb5d8a9af1",
+  "sha256": "71542fef6c096431e84edd33021a35b908b0ea7343202f9244d9dfdaba02373c",
   "builds": {
     "3.1.125": "06ba9b410d4de2e60ac9bd1dc734ad6f8646871e62cf91dbddd35378e49a39a6",
     "3.1.126": "8d126e9665efbda06638f899f434003b2cf168f7c94b2a9555826b125adbd445",
@@ -39,9 +39,9 @@
     "3.1.176": "719cd992e744be0f1d6425ee4042ca051d5887a560ee01c7642b73eb18191969",
     "3.1.177": "e8c74675869f342fda9e4e2d70137955c0e9e5ecc4773ca045e379073507c25a",
     "3.1.178": "e52c13301c7ed93195be622c0c2c914c87b572e754d45009c5fce74429c182a6",
-    "3.1.179": "9c96f40a2e0e27d042322297d3a20ce30be39e53aabf88f86524c5a6d4690a96"
+    "3.1.179": "73f8931b819ab6cf4ded2dc2575e9604d56274105611363c7f661e8fc34967cd"
   },
-  "changelog": "v3.1.179: El reproductor de TV en vivo es nuevo: muestra el canal, la calidad real, la hora y si es favorito. La flecha derecha vuelve al canal anterior y los números del control llevan directo a un canal. Los canales recientes muestran su logo. Además, si una película o serie se congela después de adelantar, la app la reabre sola en el mismo minuto.",
+  "changelog": "v3.1.179: La TV en vivo tiene nuevo diseño. El reproductor muestra el canal, la calidad real y la hora; la flecha derecha vuelve al canal anterior y los números del control llevan directo a un canal. La lista muestra más canales con su número y los recientes a mano, las categorías están ordenadas por grupos y se puede buscar por nombre o número. Además, si una película o serie se congela después de adelantar, la app la reabre sola en el mismo minuto.",
   "releaseDate": "2026-12-24",
   "releasedAt": "2026-12-24T00:00:00Z"
 }

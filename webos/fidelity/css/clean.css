@@ -541,44 +541,6 @@
   top: 146px;
 }
 
-.pc-search-box {
-  position: absolute;
-  z-index: 4;
-  left: 16px;
-  right: 16px;
-  top: 84px;
-  height: 58px;
-  padding: 8px;
-  display: flex;
-  align-items: center;
-  background: #1c1c1c;
-  border: 1px solid #e50914;
-  border-radius: 8px;
-}
-
-.pc-search-label {
-  flex: 1;
-  color: #aeb7c3;
-  font-size: 15px;
-}
-
-.pc-search-input {
-  width: 100%;
-  height: 32px;
-  margin-top: 2px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: 4px;
-  background: #0f0f0f;
-  color: #fff;
-  font-size: 17px;
-  outline: none;
-}
-
-.pc-search-input.is-focused {
-  box-shadow: 0 0 0 2px #fff;
-}
-
 /* =============================================================================
    Canalera y Controles de TV: Dark Fidelity Style (coherente con Sidebar y Account)
    ============================================================================= */
@@ -917,43 +879,60 @@
   height: auto !important;
 }
 
+/* El buscador ocupa el lugar de los canales recientes. */
 .pc-search-box {
-  position: absolute !important;
-  left: 20px !important;
-  right: 20px !important;
-  top: 176px !important;
-  z-index: 20 !important;
-  padding: 18px 24px !important;
-  background: rgba(20, 22, 28, 0.98) !important;
-  border-radius: 14px !important;
-  border: 1px solid rgba(229, 9, 20, 0.8) !important;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85) !important;
+  position: static !important;
+  width: 100% !important;
+  display: -webkit-flex !important;
+  display: flex !important;
+  -webkit-align-items: center !important;
+  align-items: center !important;
+  height: 56px !important;
+  margin-top: 12px !important;
 }
 
-.pc-search-label {
-  display: block !important;
-  font-size: 20px !important;
-  color: #b3b3b3 !important;
-  margin-bottom: 10px !important;
-  font-weight: 700 !important;
+.player-channels.pc-searching .pc-recent {
+  display: none !important;
 }
 
 .pc-search-input {
-  width: 100% !important;
-  height: 52px !important;
-  padding: 0 16px !important;
-  background: #0b0c10 !important;
-  border: 1px solid rgba(255, 255, 255, 0.2) !important;
-  border-radius: 10px !important;
+  -webkit-flex: 1 1 0 !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  height: 56px !important;
+  padding: 0 18px !important;
+  background: rgba(0, 0, 0, 0.5) !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  border-radius: 12px !important;
   color: #ffffff !important;
-  font-size: 22px !important;
+  font-size: 24px !important;
   outline: none !important;
   box-sizing: border-box !important;
 }
 
 .pc-search-input.is-focused {
-  border-color: #e50914 !important;
-  box-shadow: 0 0 0 3px #ffffff !important;
+  border: 2px solid #ffffff !important;
+}
+
+.pc-search-input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+
+.pc-search-count {
+  min-width: 140px;
+  margin-left: 16px;
+  text-align: center;
+  font-size: 24px;
+  color: rgba(255, 255, 255, .7);
+  white-space: nowrap;
+}
+
+.pc-search-clear {
+  height: 56px !important;
+  margin-left: 16px !important;
+  padding: 0 22px !important;
+  border-radius: 12px !important;
+  font-size: 22px !important;
 }
 
 /* =============================================================================
@@ -1291,7 +1270,7 @@
   position: static !important;
   display: flex !important;
   align-items: center !important;
-  gap: 16px !important;
+  white-space: pre !important;
   font-size: 30px !important;
   font-weight: 900 !important;
   color: #ffffff !important;
@@ -1299,17 +1278,17 @@
 }
 
 .live-info .live-channel::before {
-  content: "● EN VIVO" !important;
+  content: "EN VIVO" !important;
   display: inline-block !important;
-  padding: 6px 16px !important;
+  padding: 5px 14px !important;
   border-radius: 8px !important;
-  background: rgba(229, 9, 20, 0.25) !important;
+  background: #e50914 !important;
   border: 1px solid #e50914 !important;
-  color: #ff3b30 !important;
+  color: #ffffff !important;
   font-size: 18px !important;
   font-weight: 900 !important;
   letter-spacing: 1px !important;
-  margin-right: 12px !important;
+  margin-right: 22px !important;
 }
 
 .live-info .live-fullscreen {
@@ -1363,7 +1342,6 @@
   display: flex !important;
   flex-direction: row !important;
   align-items: center !important;
-  gap: 14px !important;
   padding: 0 !important;
   background: transparent !important;
   border: 0 !important;
@@ -1374,8 +1352,11 @@
 .live-fast .fast-btn {
   height: 58px !important;
   padding: 0 26px !important;
-  min-width: 170px !important;
+  -webkit-flex: 1 1 0 !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
   width: auto !important;
+  margin: 0 !important;
   border-radius: 16px !important;
   background: rgba(255, 255, 255, 0.08) !important;
   border: 1px solid rgba(255, 255, 255, 0.18) !important;
@@ -1390,6 +1371,70 @@
   box-sizing: border-box !important;
   -webkit-transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
   transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease !important;
+}
+
+.live-fast .fast-btn + .fast-btn {
+  margin-left: 14px !important;
+}
+
+/* Recientes debajo de la vista previa */
+.live-recent {
+  position: absolute;
+  left: 48px;
+  top: 792px;
+  width: 1180px;
+}
+
+.live-recent-label {
+  height: 40px;
+  line-height: 32px;
+  font-size: 24px;
+  color: rgba(255, 255, 255, .7);
+}
+
+.live-recent-card {
+  float: left;
+  width: 220px;
+  height: 120px;
+  margin-right: 20px;
+  padding: 14px 14px 0;
+  border: 1px solid rgba(255, 255, 255, .1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .06);
+  box-sizing: border-box;
+  text-align: center;
+  cursor: pointer;
+}
+
+.live-recent-card:last-child {
+  margin-right: 0;
+}
+
+.live-recent-card .lr-logo {
+  height: 56px;
+  background: center center no-repeat;
+  background-size: contain;
+}
+
+.live-recent-card .lr-name {
+  margin-top: 8px;
+  font-size: 24px;
+  line-height: 30px;
+  color: rgba(255, 255, 255, .85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.live-recent-card.is-current {
+  border-color: #e50914;
+}
+
+.live-recent-card.is-focused {
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, .2);
+  box-shadow: 0 0 0 2px #ffffff;
+  outline: none;
 }
 
 .live-fast .fast-btn span {
@@ -1447,7 +1492,7 @@
   right: 48px !important;
   top: 20px !important;
   width: 616px !important;
-  height: 748px !important;
+  height: 932px !important;
   background: rgba(24, 24, 24, 0.78) !important;
   backdrop-filter: blur(28px) !important;
   -webkit-backdrop-filter: blur(28px) !important;
@@ -1473,7 +1518,7 @@
 /* Channel Row in Guide (10-Foot UI Scale) */
 .live-row {
   position: relative !important;
-  height: 94px !important;
+  height: 90px !important;
   margin-bottom: 12px !important;
   border-radius: 18px !important;
   background: rgba(255, 255, 255, 0.04) !important;
@@ -1498,22 +1543,21 @@
   flex-shrink: 0 !important;
 }
 
-.live-row .row-play {
-  display: none !important;
-  width: 18px !important;
-  height: 18px !important;
-  margin-right: 12px !important;
-  flex-shrink: 0 !important;
+.live-row .row-num {
+  min-width: 58px;
+  margin-right: 10px;
+  font-size: 26px;
+  color: rgba(255, 255, 255, .6);
+  -webkit-flex-shrink: 0;
+  flex-shrink: 0;
 }
 
-.live-row.is-current .row-play {
-  display: inline-block !important;
-  background: #e50914 !important;
-  border-radius: 50% !important;
-  box-shadow: 0 0 10px #e50914 !important;
+.live-row.is-current .row-num {
+  color: #ffffff;
 }
 
 .live-row .row-name {
+  margin-left: 0 !important;
   font-size: 28px !important;
   font-weight: 800 !important;
   color: #ffffff !important;
@@ -5297,9 +5341,6 @@ button:hover *,
   margin: 0 !important;
   padding-left: 20px !important;
   border-left: 6px solid #e50914 !important;
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
   box-sizing: border-box !important;
 }
 
@@ -5349,11 +5390,11 @@ button:hover *,
 
 .pcat-grid {
   position: absolute !important;
-  left: 80px !important;
-  right: 80px !important;
-  top: 160px !important;
-  bottom: 40px !important;
-  padding-bottom: 80px !important;
+  left: 68px !important;
+  right: 48px !important;
+  top: 144px !important;
+  bottom: 0 !important;
+  padding: 0 0 48px 12px !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
   display: block !important;
@@ -5369,11 +5410,12 @@ button:hover *,
 .pcat-tile {
   display: block !important;
   float: left !important;
-  width: 418px !important;
-  height: 76px !important;
-  line-height: 74px !important;
-  margin: 0 20px 20px 0 !important;
-  padding: 0 24px !important;
+  position: relative !important;
+  width: 336px !important;
+  height: 66px !important;
+  line-height: 64px !important;
+  margin: 0 20px 14px 0 !important;
+  padding: 0 20px !important;
   border-radius: 14px !important;
   background: rgba(255, 255, 255, 0.06) !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
@@ -5390,8 +5432,26 @@ button:hover *,
   overflow: hidden !important;
   white-space: nowrap !important;
   text-overflow: ellipsis !important;
-  line-height: 74px !important;
+  line-height: 62px !important;
   display: block !important;
+}
+
+.pcat-group {
+  clear: both;
+  height: 46px;
+  padding-top: 8px;
+  line-height: 34px;
+  font-size: 24px;
+  color: rgba(255, 255, 255, .7);
+}
+
+.pcat-count {
+  position: absolute;
+  right: 18px;
+  top: 0;
+  line-height: 62px;
+  font-size: 24px;
+  color: rgba(255, 255, 255, .6);
 }
 
 .pcat-tile.is-selected {
@@ -6636,6 +6696,7 @@ body.is-focused {
    El header crece para alojar la tira de recientes; la lista conserva su
    altura útil (bottom: 84px) y sigue mostrando las mismas filas.
    ============================================================================= */
+.player-channels.pc-searching .pc-header,
 .player-channels.has-recents .pc-header {
   height: 218px !important;
   justify-content: flex-start !important;
@@ -6712,9 +6773,11 @@ body.is-focused {
 .player-channels .pc-recent-chip.is-focused .rc-name {
   color: #ffffff !important;
 }
+.player-channels.pc-searching .pc-div,
 .player-channels.has-recents .pc-div {
   top: 218px !important;
 }
+.player-channels.pc-searching .pc-list,
 .player-channels.has-recents .pc-list {
   top: 220px !important;
 }
@@ -6868,8 +6931,6 @@ body.is-focused {
 #app.is-small-ui .pc-row-addon-promo .promo-sub,
 #app.is-small-ui .da-preset-desc,
 #app.is-small-ui .du-status-subtext,
-#app.is-small-ui .pc-search-label,
-#app.is-small-ui .pc-search-input,
 #app.is-small-ui .welcome-free,
 #app.is-small-ui .tabs-word,
 #app.is-small-ui .tabs-tag,
@@ -6893,12 +6954,6 @@ body.is-focused {
 #app.is-small-ui .pe-ep .pe-desc {
   line-height: 30px !important;
   -webkit-line-clamp: 2 !important;
-}
-#app.is-small-ui .pc-search-box {
-  height: 70px !important;
-}
-#app.is-small-ui .pc-search-input {
-  height: 42px !important;
 }
 #app.is-small-ui .tag-badge,
 #app.is-small-ui .section-badge-score,

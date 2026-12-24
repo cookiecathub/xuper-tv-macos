@@ -20,7 +20,8 @@ function setup(pages, saved) {
     At: false, Pt: null, Dt: 0, Et: false, It: true, Lt: [{}], Ce: null, ae: { textContent: '' },
     liveFavoritesOnly: false, liveChannelRestored: false, previews: [],
     liveChannelKey: function (c) { return c.channelCode; },
-    Qt: none, hr: none, ao: none, to: none, Yt: none, Jt: none,
+    Qt: none, hr: none, ao: none, to: none, Yt: none, Jt: none, renderHomeRecents: none, rememberCategoryCount: none,
+    homeLiveTitle: function (c) { box.ae.textContent = c.name; },
     Wt: function (c) { box.previews.push(c.name); },
     P: function (method, payload, cb) {
       var list = pages[payload.pageNum - 1];
