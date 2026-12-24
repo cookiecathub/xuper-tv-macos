@@ -10943,6 +10943,12 @@
           : "bad"
       : "";
   }
+  /* Un servidor que contesta (404, 409, 5xx) no está bloqueado por el
+     operador; un 403 o 451 sí puede venir de un filtro. */
+  function xVideoBlocked(layer) {
+    if (layer.ok || layer.timeout) return !1;
+    return !layer.status || 403 === layer.status || 451 === layer.status;
+  }
   /* Flechas entre filas de botones de distinto largo. A la izquierda del
      primero decide la navegación general, que vuelve al menú. */
   function xGridMoves(rows) {
@@ -11091,8 +11097,8 @@
       var L = x[k],
         M = S[L.key];
       if (M) {
-        ("live" !== L.key || M.ok || M.timeout || (T = !0),
-          "vod" !== L.key || M.ok || M.timeout || (_ = !0));
+        ("live" === L.key && xVideoBlocked(M) && (T = !0),
+          "vod" === L.key && xVideoBlocked(M) && (_ = !0));
         var I = e(
           "div",
           "dg-row " + (M.ok ? "ok" : M.timeout ? "warn" : "bad")

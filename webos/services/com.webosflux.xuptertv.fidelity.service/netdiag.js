@@ -526,6 +526,10 @@ function runLayers(e, r) {
          normal de un portal vivo, no un error. */
       if (t.portal && 405 === t.portal.status)
         t.portal = { ok: !0, ms: t.portal.ms };
+      /* El enlace de vivo es de un solo uso: un 409 a esta prueba significa
+         que la CDN responde. */
+      if (t.live && 409 === t.live.status)
+        t.live = { ok: !0, status: 409, ms: t.live.ms };
       r(null, t);
     }));
 }

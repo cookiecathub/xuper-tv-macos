@@ -72,3 +72,34 @@ test('the arrows move between both button rows and only the left edge leaves the
   assert.equal(go(low[0], 'left'), 'default');
   assert.match(panel, /xGridMoves\(\[\[n, r, btnSend\], \[q, qs, btnReset, btnDev\]\]\)/);
 });
+
+test('a video server that answers is not reported as blocked by the operator', function (t, done) {
+  var from = app.indexOf('  function xVideoBlocked(layer) {');
+  assert.ok(from > 0, 'xVideoBlocked');
+  var blocked = new Function(app.slice(from, app.indexOf('\n  }\n', from) + 4) + 'return xVideoBlocked;')();
+  assert.equal(blocked({ ok: false, error: 'ECONNRESET' }), true);
+  assert.equal(blocked({ ok: false, status: 403 }), true);
+  assert.equal(blocked({ ok: false, status: 451 }), true);
+  assert.equal(blocked({ ok: false, status: 404 }), false);
+  assert.equal(blocked({ ok: false, status: 409 }), false);
+  assert.equal(blocked({ ok: false, timeout: true }), false);
+  assert.equal(blocked({ ok: true }), false);
+
+  /* The live link is single use, so its CDN answers 409 to this extra probe. */
+  var status = 409;
+  var server = require('node:http').createServer(function (req, res) { res.statusCode = status; res.end(); });
+  server.listen(0, '127.0.0.1', function () {
+    var url = 'http://127.0.0.1:' + server.address().port + '/live.m3u8';
+    var netdiag = require('../webos/services/com.webosflux.xuptertv.fidelity.service/netdiag.js');
+    netdiag.runLayers({ liveUrl: url, vodUrl: url }, function (error, layers) {
+      status = 404;
+      netdiag.runLayers({ liveUrl: url }, function (error2, second) {
+        server.close();
+        assert.equal(layers.live.ok, true);
+        assert.equal(layers.vod.ok, false);
+        assert.equal(second.live.ok, false);
+        done();
+      });
+    });
+  });
+});
