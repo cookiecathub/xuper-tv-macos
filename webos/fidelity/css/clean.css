@@ -7201,3 +7201,40 @@ body.is-focused {
   height: 30px !important;
   -webkit-line-clamp: 1 !important;
 }
+/* Diagnóstico de red */
+.dg-note {
+  top: 144px;
+  white-space: nowrap;
+}
+.dg-btn,
+.dg-report-btn {
+  -webkit-box-sizing: border-box;
+  box-sizing: border-box;
+  border: 2px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+  background: #1c1c1c;
+  font-size: 26px;
+  line-height: 60px;
+}
+.dg-btn.is-focused {
+  background: #e50914;
+  border-color: #ffffff;
+  box-shadow: none;
+  font-weight: 700;
+}
+.dg-report {
+  max-height: 376px;
+  border-left-color: #e50914;
+}
+.settings-panel.is-report .dg-head,
+.settings-panel.is-report .dg-env,
+.settings-panel.is-report .dg-foot {
+  display: none;
+}
+.settings-panel.is-report .dg-list {
+  top: 442px !important;
+  height: 552px !important;
+}
+.settings-panel.is-report .dg-report {
+  max-height: 552px;
+}

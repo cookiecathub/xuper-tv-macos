@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.177";
+  var APP_VERSION = "3.1.178";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -3904,8 +3904,37 @@
       next();
     });
   }
+  /* Portadas de esta sesión para el reporte. Una que falla y luego carga deja
+     de contarse como faltante. */
+  var xPosterStats = { ok: 0, bad: 0, last: "", missing: {} };
+  function notePoster(img, loaded) {
+    var url = xFreshPosterUrl(img.getAttribute("data-poster-src") || "");
+    if (!url) return;
+    var known = xPosterStats.missing.hasOwnProperty(url);
+    if (loaded) {
+      xPosterStats.ok++;
+      if (known) {
+        delete xPosterStats.missing[url];
+        xPosterStats.bad--;
+      }
+    } else {
+      xPosterStats.last = (/^https?:\/\/([^\/:?#]+)/i.exec(url) || [])[1] || "direccion no valida";
+      if (!known && xPosterStats.bad < 500) {
+        xPosterStats.missing[url] = 1;
+        xPosterStats.bad++;
+      }
+    }
+  }
+  function posterReportText() {
+    if (!xPosterStats.ok && !xPosterStats.bad) return "sin datos";
+    return (
+      xPosterStats.ok + " cargadas | " + xPosterStats.bad + " sin imagen" +
+      (xPosterStats.bad ? " | ultima falla: " + xPosterStats.last : "")
+    );
+  }
   function wirePosterFailover(img, card, goldItem, gold) {
     var giveUp = function () {
+      notePoster(img, !1);
       if (img._placeholder) {
         img._usesPlaceholder = !0;
         img.src = img._placeholder;
@@ -3918,7 +3947,9 @@
       }
     };
     img.onload = function () {
-      if (this._usesPlaceholder || this._noShrink) return;
+      if (this._usesPlaceholder) return;
+      notePoster(this, !0);
+      if (this._noShrink) return;
       if (!(this.naturalWidth * this.naturalHeight > BIG_IMAGE_PIXELS)) return;
       var url = xFreshPosterUrl(this.getAttribute("data-poster-src") || "");
       if (this.src === xImgSmall[url]) {
@@ -9596,49 +9627,49 @@
           e(
             "div",
             "dg-note",
-            "Comprueba si tu operador de internet está bloqueando los servidores de XuperTV. La app ya usa un DNS seguro (DNS-over-HTTPS) para evitarlo; esta prueba solo lo muestra."
+            "Comprueba si tu operador bloquea los servidores de XuperTV. La app ya usa un DNS seguro para evitarlo."
           )
         ),
-          t.appendChild(i(e("div", "sp-hr"), 0, 168, 1478, 1)));
+          t.appendChild(i(e("div", "sp-hr"), 0, 190, 1478, 1)));
         var n = e("div", "dg-btn focusable", "Analizar red");
-        i(n, 52, 188, 164, 60);
+        i(n, 52, 212, 446, 64);
         var r = e("div", "dg-btn dg-report-btn focusable", "Generar reporte");
-        i(r, 226, 188, 188, 60);
+        i(r, 519, 212, 446, 64);
         var btnSend = e("div", "dg-btn dg-report-btn focusable", "Enviar reporte");
-        i(btnSend, 424, 188, 184, 60);
+        i(btnSend, 986, 212, 446, 64);
         var q = e("div", "dg-btn dg-report-btn focusable", "Ver TV en vivo");
-        i(q, 618, 188, 178, 60);
+        i(q, 52, 294, 330, 64);
         /* v3.1.108 — Diagnóstico de Modo Fluido visible de un vistazo: no hace
            falta generar el reporte completo (que consulta la red y tarda hasta
            45 s). Este botón pide solo `ping`, que devuelve el estado del relay,
            la ruta y la copia de ffmpeg, y las últimas líneas del log. */
         var qs = e("div", "dg-btn dg-report-btn focusable", "Ver Modo Fluido");
-        i(qs, 806, 188, 194, 60);
+        i(qs, 402, 294, 330, 64);
         var btnReset = e("div", "dg-btn dg-report-btn focusable", "Nueva Identidad");
-        i(btnReset, 1010, 188, 200, 60);
+        i(btnReset, 752, 294, 330, 64);
         /* v3.1.132 — Reintento manual del registro de renovación de Modo Dev
            (el servicio ya expone devModeRenew; antes no había forma de usarlo). */
         var btnDev = e("div", "dg-btn dg-report-btn focusable", "Renovar Modo Dev");
-        i(btnDev, 1220, 188, 212, 60);
+        i(btnDev, 1102, 294, 330, 64);
         var o = e("div", "dg-summary", 'Pulsa "Analizar red" para empezar.');
-        i(o, 52, 262, 1380, 64);
+        i(o, 52, 370, 1380, 68);
         var s = e("div", "dg-head");
-        (i(s, 52, 340, 1380, 44),
+        (i(s, 52, 442, 1380, 44),
           s.appendChild(e("span", "dg-host", "Dominio")),
           s.appendChild(e("span", "dg-local", "DNS del televisor")),
           s.appendChild(e("span", "dg-state", "Estado")),
           s.appendChild(e("span", "dg-ip", "Dirección real (DNS seguro)")));
         var l = e("div", "dg-list");
-        i(l, 52, 388, 1380, 420);
+        i(l, 52, 490, 1380, 376);
         var d = e("div", "dg-env", "");
-        (i(d, 52, 816, 1380, 30), ($a = d));
+        (i(d, 52, 874, 1380, 30), ($a = d));
         var c = e(
           "div",
           "dg-foot",
           'Si el estado dice "Bloqueado", tu operador está interceptando el nombre del servidor, pero la app ya conecta por la dirección real. El reproductor Normal y el Modo Fluido usan este mismo DNS seguro. Si el vídeo sigue sin abrir con la conexión en verde, el bloqueo es por dirección: hace falta un túnel (VPN local).'
         );
         return (
-          i(c, 52, 852, 1380, 110),
+          i(c, 52, 908, 1380, 86),
           (n._activate = function () {
             Za(n, o, l);
           }),
@@ -9756,7 +9787,7 @@
                 );
                 var box = e("div", "dg-report", lines.join("\n"));
                 while (l.firstChild) l.removeChild(l.firstChild);
-                (l.appendChild(box),
+                (l.appendChild(box), xNetdiagReport(l, !0),
                   (o.className = "dg-summary ok"),
                   (o.textContent = "Log listo. Toma una foto de esta pantalla."),
                   rt(q));
@@ -9935,7 +9966,7 @@
                   );
                   var box = e("div", "dg-report", lines.join("\n"));
                   while (l.firstChild) l.removeChild(l.firstChild);
-                  (l.appendChild(box),
+                  (l.appendChild(box), xNetdiagReport(l, !0),
                     (o.className = "dg-summary ok"),
                     (o.textContent =
                       "Diagnostico de Modo Fluido listo. Toma una foto de esta pantalla."),
@@ -10026,6 +10057,7 @@
                     t.push("TV en vivo: " + Ya(i.live)),
                     t.push("Películas/series: " + Ya(i.vod)),
                     t.push("Catálogo: " + catalogOriginText()),
+                    t.push("Portadas: " + posterReportText()),
                     t.push(
                       "Reproductor: " +
                       (X.playerMode || "sin reproducción") +
@@ -10112,6 +10144,7 @@
                         (ev.b0 ? "-" + ev.b0 : "") +
                         (ev.ns ? " ns=" + ev.ns : "") +
                         (ev.ch ? " " + Ka(ev.ch) : "") +
+                        liveFreezeText(ev) +
                         (ev.at
                           ? " | hace " + Math.max(0, Math.round((Date.now() - ev.at) / 1e3)) + "s"
                           : "") +
@@ -10132,6 +10165,7 @@
                       " | HTTP>=400 " +
                       (ps.badStatus || 0) +
                       (ps.re409 ? " (reintentos 409: " + ps.re409 + ")" : "") +
+                      (ps.resumed ? " | pedazos continuados: " + ps.resumed : "") +
                       (ps.lastError ? " | ultimo: " + Ka(ps.lastError) : "")
                     );
                   t.push.apply(t, liveAuthReportLines(ps, Date.now()));
@@ -10238,7 +10272,7 @@
                   );
                 })(Xa.report)
               );
-              (i.appendChild(r),
+              (i.appendChild(r), xNetdiagReport(l, !0),
                 (t.className = "dg-summary ok"),
                 (t.textContent =
                   "Reporte listo. Toma una foto o pulsa Enviar reporte."));
@@ -10405,6 +10439,7 @@
           t.appendChild(qs),
           t.appendChild(btnReset),
           t.appendChild(btnDev),
+          xGridMoves([[n, r, btnSend], [q, qs, btnReset, btnDev]]),
           t.appendChild(o),
           t.appendChild(s),
           t.appendChild(l),
@@ -10908,8 +10943,37 @@
           : "bad"
       : "";
   }
+  /* Un servidor que contesta (404, 409, 5xx) no está bloqueado por el
+     operador; un 403 o 451 sí puede venir de un filtro. */
+  function xVideoBlocked(layer) {
+    if (layer.ok || layer.timeout) return !1;
+    return !layer.status || 403 === layer.status || 451 === layer.status;
+  }
+  /* Flechas entre filas de botones de distinto largo. A la izquierda del
+     primero decide la navegación general, que vuelve al menú. */
+  function xGridMoves(rows) {
+    for (var y = 0; y < rows.length; y++)
+      for (var x = 0; x < rows[y].length; x++)
+        (function (row, col) {
+          rows[row][col]._onMove = function (dir) {
+            var line = rows["up" === dir ? row - 1 : "down" === dir ? row + 1 : row],
+              next = "left" === dir ? col - 1 : "right" === dir ? col + 1 : col;
+            if (next < 0) return !1;
+            if (line && line !== rows[row])
+              next = Math.round((col / (rows[row].length - 1)) * (line.length - 1) - 0.01);
+            line && line[next] && rt(line[next]);
+            return !0;
+          };
+        })(y, x);
+  }
+  /* El reporte ocupa el lugar de la tabla de dominios y de sus notas. */
+  function xNetdiagReport(list, on) {
+    var panel = list.parentNode;
+    panel && panel.classList && panel.classList.toggle("is-report", on);
+  }
   function Ja(t, i, n) {
     a(i);
+    xNetdiagReport(i, !1);
     var r = (function (e) {
       switch (e) {
         case "ok":
@@ -11033,8 +11097,8 @@
       var L = x[k],
         M = S[L.key];
       if (M) {
-        ("live" !== L.key || M.ok || M.timeout || (T = !0),
-          "vod" !== L.key || M.ok || M.timeout || (_ = !0));
+        ("live" === L.key && xVideoBlocked(M) && (T = !0),
+          "vod" === L.key && xVideoBlocked(M) && (_ = !0));
         var I = e(
           "div",
           "dg-row " + (M.ok ? "ok" : M.timeout ? "warn" : "bad")
@@ -11297,9 +11361,19 @@
       for (var key in ev) copy[key] = ev[key];
       if (skipped) copy.skipped = skipped;
       skipped = 0;
+      var prev = out[out.length - 1];
+      /* El televisor avisa dos veces del mismo arranque: queda el último. */
+      if (
+        prev && "play" === ev.ev && "play" === prev.ev && prev.ch === ev.ch &&
+        Math.abs((ev.t || 0) - (prev.t || 0)) <= 1
+      )
+        out.pop();
       out.push(copy);
     }
     return out.slice(-max);
+  }
+  function liveFreezeText(ev) {
+    return ev.frz ? " | quieta " + ev.frz + "s con " + (ev.ahead || 0) + "s cargados" : "";
   }
   function Ka(e) {
     var t = String(null == e ? "" : e);
@@ -11368,6 +11442,7 @@
       (i.textContent =
         "Consultando el DNS del televisor, el DNS seguro y los servidores…"),
       a(n),
+      xNetdiagReport(n, !1),
       n.appendChild(e("div", "dg-row", "Analizando…")));
     var s = !1,
       l = setTimeout(function () {
@@ -15342,6 +15417,7 @@
   }
   function zr(skipAbort) {
     xNextCardHide();
+    endLiveFreeze();
     (Lr(), "vod" === X.playerMode && xe) &&
       sn(
         br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
@@ -15915,7 +15991,7 @@
             xMeasureDuration(br, function (known) {
               known && br && oi(Vr(), Hr());
             }),
-            "live" === X.playerMode && watchLiveStall(20e3));
+            "live" === X.playerMode && (watchLiveStall(20e3), watchLiveFreeze()));
         }),
         (xe.onended = function () {
           "vod" === X.playerMode && Qn();
@@ -16997,7 +17073,7 @@
       localStorage.setItem(LIVE_TS_KEY, "1");
     } catch (e) { }
   }
-  function logLive(ev, el, name) {
+  function logLive(ev, el, name, freeze) {
     try {
       var xv = el || xe,
         b = xv && xv.buffered;
@@ -17015,6 +17091,8 @@
         b0: b && b.length ? Math.round(b.start(b.length - 1)) : 0,
         ns: (xv && xv.networkState) || 0,
         ch: String(name || (F[X.channel] && F[X.channel].name) || "").slice(0, 40),
+        frz: (freeze && freeze.frz) || 0,
+        ahead: (freeze && freeze.ahead) || 0,
       });
       if (liveLogBuf.length > 60) liveLogBuf.shift();
       liveLogTimer ||
@@ -17028,6 +17106,44 @@
           } catch (e) { }
         }, 1500));
     } catch (e) { }
+  }
+  /* Mide cuánto tiempo queda quieta la imagen de un canal que ya arrancó y
+     cuánto vídeo tenía cargado. Solo lo anota para el reporte: nunca pausa,
+     recarga ni cambia la posición. */
+  var liveFreezeTimer = null,
+    liveFreezeAt = 0,
+    liveFreezeSecs = 0,
+    liveFreezeAhead = 0,
+    liveFreezeCh = "";
+  function noteLiveFreeze() {
+    var secs = liveFreezeSecs;
+    liveFreezeSecs = 0;
+    secs >= 3 && logLive("congelado", null, liveFreezeCh, { frz: secs, ahead: liveFreezeAhead });
+  }
+  function endLiveFreeze() {
+    if (!liveFreezeTimer) return;
+    clearInterval(liveFreezeTimer);
+    liveFreezeTimer = null;
+    noteLiveFreeze();
+  }
+  function watchLiveFreeze() {
+    if (liveFreezeTimer || "live" !== X.playerMode || !xe) return;
+    liveFreezeAt = Number(xe.currentTime) || 0;
+    liveFreezeSecs = 0;
+    liveFreezeCh = (F[X.channel] && F[X.channel].name) || "";
+    liveFreezeTimer = setInterval(function () {
+      if ("live" !== X.playerMode || "player" !== X.screen || !xe || X.streamError)
+        return endLiveFreeze();
+      var at = Number(xe.currentTime) || 0,
+        moved = Math.abs(at - liveFreezeAt) > 0.05;
+      liveFreezeAt = at;
+      if (moved || document.hidden || (xe.paused && liveUserPaused)) return noteLiveFreeze();
+      liveFreezeSecs++;
+      try {
+        var b = xe.buffered;
+        liveFreezeAhead = b && b.length ? Math.max(0, Math.round(b.end(b.length - 1) - at)) : 0;
+      } catch (e) { }
+    }, 1e3);
   }
   function clearLiveStallWatch() {
     liveProbeTimer && clearTimeout(liveProbeTimer);
@@ -17235,6 +17351,7 @@
           (liveDecodeRetries = 0),
           (liveDecodeCooldown = 0));
       clearLiveStallWatch();
+      endLiveFreeze();
       logLive("zap");
       /* Al cambiar de canal o solicitar recarga, pausar y desmontar la señal
          anterior para que no siga sonando ni reproduciéndose de fondo mientras
