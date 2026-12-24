@@ -42,3 +42,20 @@ test("the report shows how many segments were continued", () => {
   const app = fs.readFileSync(path.join(__dirname, "../webos/fidelity/js/app.js"), "utf8");
   assert.match(app, /ps\.resumed \? " \| pedazos continuados: " \+ ps\.resumed/);
 });
+test("a segment the CDN never answers is asked again before the TV gives up", () => {
+  for (const name of ["silent", "silent twice"]) {
+    assert.ok(out[name].whole, name + JSON.stringify(out[name]));
+    assert.ok(out[name].ms < 5500, name + " " + out[name].ms + " ms");
+    assert.equal(out[name].resumed, 1);
+  }
+  assert.ok(out["late then cut"].whole, JSON.stringify(out["late then cut"]));
+});
+test("a slow but working server keeps its first answer", () => {
+  const r = out["slow server"];
+  assert.ok(r.whole && r.ms < 4300, JSON.stringify(r));
+  assert.equal(r.resumed, 0);
+});
+test("movies never get a second request", () => {
+  assert.ok(out["slow movie"].whole);
+  assert.equal(out["slow movie"].ranges.length, 1);
+});

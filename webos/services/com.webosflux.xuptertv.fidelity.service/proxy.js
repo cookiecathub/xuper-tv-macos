@@ -1333,6 +1333,33 @@ function pumpSegment(first, res, entry, ip, conn, stop) {
   conn.pumping = !0;
   read(first, turn, 0);
 }
+/* El CDN a veces acepta la conexión de un segmento en vivo y no contesta; la TV
+   se rinde a los 6 s y se queda sin vídeo. Se repite el pedido en paralelo, sin
+   cortar el primero, y se entrega el que conteste antes. */
+var SEGMENT_SPARE_MS = [2500, 2000];
+function askSpares(conn, main, ask) {
+  conn.spares = [main];
+  var next = function (n) {
+    if (n >= SEGMENT_SPARE_MS.length) return;
+    conn.spareTimer = setTimeout(function () {
+      if (conn.won || !conn.res) return;
+      conn.spares.push(ask());
+      next(n + 1);
+    }, SEGMENT_SPARE_MS[n]);
+  };
+  next(0);
+}
+function dropSpares(conn, keep) {
+  conn.spareTimer && clearTimeout(conn.spareTimer);
+  conn.spareTimer = null;
+  var list = conn.spares || [];
+  conn.spares = null;
+  for (var n = 0; n < list.length; n++)
+    if (list[n] !== keep)
+      try {
+        list[n].abort();
+      } catch (e) {}
+}
 function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
   if (activeToken !== n) {
     var curTok = activeToken && tokens[activeToken],
@@ -1371,7 +1398,7 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
           t.on("finish", p),
           t.on("error", p));
         var retryUpstream = null,
-          c = (i ? https : http).request(l, function (o) {
+          answer = function (o) {
           if (((u.up = o), o.socket))
             try {
               o.socket.setNoDelay(!0);
@@ -1656,12 +1683,43 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               p();
             }),
             o.pipe(t));
-        });
+        },
+          /* Solo la primera respuesta se entrega; las demás se descartan. */
+          first = function (req, o) {
+            if (u.won || !u.res) {
+              o.on("error", function () {});
+              return void req.abort();
+            }
+            u.won = req;
+            if (req !== c) {
+              stats.resumed++;
+              c = u.upstream = req;
+            }
+            dropSpares(u, req);
+            answer(o);
+          },
+          main = (i ? https : http).request(l, function (o) {
+            first(main, o);
+          }),
+          c = main;
+        if (r.isLive && r.hlsState && "HEAD" !== e.method && !/\.m3u8/i.test(r.url || ""))
+          askSpares(u, main, function () {
+            var m = mediaRequest(r, "GET", o, s),
+              req = (m.secure ? https : http).request(m.options, function (up) {
+                first(req, up);
+              });
+            req.on("error", function (err) {
+              u.won === req && retryUpstream(err);
+            });
+            req.end();
+            return req;
+          });
         if (((u.upstream = c), c.socket))
           try {
             c.socket.setNoDelay(!0);
           } catch (e) {}
         (c.setTimeout(15e3, function () {
+          if (u.won && u.won !== main) return;
           /* Antes, un CDN con la IP filtrada se quedaba 25 s colgado y luego
              devolvía 504 sin probar nada más. Ahora el tiempo agotado entra
              en la misma cadena de rescate que un error de conexión. */
@@ -1839,11 +1897,16 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               } catch (e) {}
             p();
           }),
-          c.on("error", retryUpstream),
+          c.on("error", function (err) {
+            if (u.won && u.won !== main) return;
+            dropSpares(u, main);
+            retryUpstream(err);
+          }),
           c.end());
       }
       function p() {
         var e;
+        dropSpares(u, null);
         if (
           (-1 !== (e = activeUpstreams.indexOf(u)) &&
             activeUpstreams.splice(e, 1),

@@ -17,6 +17,8 @@ const cdn = http.createServer((q, r) => {
   }
   const step = plan.shift() || "ok";
   ranges.push(q.headers.range || "");
+  if (step === "silent") return;
+  if (step === "slow") return void setTimeout(() => { r.writeHead(200, { "Content-Type": "video/mp2t", "Content-Length": body.length }); r.end(body); }, 3200);
   if (step === "refuse") return r.writeHead(503), r.end("down");
   const m = /bytes=(\d+)-(\d*)/.exec(step === "norange" ? "" : q.headers.range || "");
   const from = m ? Number(m[1]) : 0, to = m && m[2] ? Number(m[2]) : body.length - 1;
@@ -71,6 +73,11 @@ cdn.listen(0, "127.0.0.1", () => {
     await run("frozen", ["freeze", "ok"], true);
     await run("refused once", ["cut", "refuse", "ok"], true);
     await run("dead", ["cut", "refuse", "refuse", "refuse", "refuse", "refuse"], true);
+    await run("silent", ["silent", "ok"], true);
+    await run("silent twice", ["silent", "silent", "ok"], true);
+    await run("slow server", ["slow", "silent"], true);
+    await run("late then cut", ["silent", "cut", "ok"], true);
+    await run("slow movie", ["slow", "ok"], false);
     print(JSON.stringify(out));
     process.exit(0);
   });
