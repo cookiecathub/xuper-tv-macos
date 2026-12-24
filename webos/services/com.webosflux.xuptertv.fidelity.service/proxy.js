@@ -49,6 +49,8 @@ var http = require("http"),
     timeouts: 0,
     badStatus: 0,
     re409: 0,
+    /* Segmentos en vivo cortados a mitad que se continuaron. */
+    resumed: 0,
     lastError: "",
     lastStatus: 0,
     lastAt: 0,
@@ -1196,6 +1198,141 @@ function holdLiveManifest(e, t, r, n) {
   }
   return !0;
 }
+/* Entrega un segmento en vivo sin dejarlo a medias. Si el CDN corta la conexión
+   o deja de enviar, pide solo los bytes que faltan (Range) y sigue la misma
+   respuesta: antes la TV recibía el pedazo incompleto o esperaba sin límite.
+   No cambia el manifiesto, la firma ni la posición. */
+var SEGMENT_STALL_MS = 4e3,
+  SEGMENT_RESUMES = 3;
+function pumpSegment(first, res, entry, ip, conn, stop) {
+  var range = /bytes (\d+)-(\d+)/i.exec(first.headers["content-range"] || ""),
+    from = range ? parseInt(range[1], 10) : 0,
+    total = parseInt(first.headers["content-length"], 10) || 0,
+    sent = 0,
+    resumes = 0,
+    timer = null,
+    turn = 0;
+  function over() {
+    return !conn.res || res.finished;
+  }
+  function calm() {
+    timer && clearTimeout(timer);
+    timer = null;
+  }
+  function drop(req, up) {
+    try {
+      up && "function" == typeof up.destroy && up.destroy();
+    } catch (e) {}
+    try {
+      req && req.abort();
+    } catch (e) {}
+  }
+  function finish(ok) {
+    calm();
+    turn++;
+    if (over()) return;
+    if (ok) return void res.end();
+    /* Cerrar avisa al reproductor que faltan bytes; terminar normal no. */
+    var sock = res.socket;
+    stop();
+    try {
+      sock && sock.destroy();
+    } catch (e) {}
+  }
+  function again(mine) {
+    if (mine !== turn) return;
+    calm();
+    turn++;
+    if (over()) return;
+    drop(conn.upstream, conn.up);
+    conn.up = null;
+    if (resumes >= SEGMENT_RESUMES) return finish(!1);
+    resumes++;
+    ask(turn);
+  }
+  function watch(mine) {
+    calm();
+    timer = setTimeout(function () {
+      again(mine);
+    }, SEGMENT_STALL_MS);
+  }
+  function ask(mine) {
+    var at = from + sent,
+      m = mediaRequest(
+        entry,
+        "GET",
+        { Range: "bytes=" + at + "-" + (total ? from + total - 1 : "") },
+        ip
+      ),
+      req = (m.secure ? https : http).request(m.options, function (up) {
+        if (mine !== turn || over()) return drop(req, up);
+        var part = /bytes (\d+)-/i.exec(up.headers["content-range"] || ""),
+          start = 206 === up.statusCode && part ? parseInt(part[1], 10) : 0;
+        stats.reqs++;
+        if ((200 !== up.statusCode && 206 !== up.statusCode) || start > at) {
+          up.resume();
+          /* Una respuesta de error suele repetirse si se insiste al instante. */
+          calm();
+          timer = setTimeout(function () {
+            again(mine);
+          }, 300);
+          return;
+        }
+        stats.resumed++;
+        conn.up = up;
+        read(up, mine, at - start);
+      });
+    conn.upstream = req;
+    req.on("error", function () {
+      again(mine);
+    });
+    watch(mine);
+    req.end();
+  }
+  function read(up, mine, skip) {
+    var ended = function () {
+      if (mine !== turn) return;
+      if (total ? sent >= total : !up._cut) return finish(!0);
+      again(mine);
+    };
+    up.on("data", function (chunk) {
+      if (mine !== turn || over()) return;
+      if (skip >= chunk.length) {
+        skip -= chunk.length;
+        return watch(mine);
+      }
+      if (skip) {
+        chunk = chunk.slice(skip);
+        skip = 0;
+      }
+      if (total && sent + chunk.length > total) chunk = chunk.slice(0, total - sent);
+      sent += chunk.length;
+      var free = res.write(chunk);
+      if (total && sent >= total) return finish(!0);
+      if (!1 !== free) return watch(mine);
+      /* La TV todavía no necesita más: esa espera no es un corte. */
+      calm();
+      up.pause();
+      res.once("drain", function () {
+        if (mine !== turn || over()) return;
+        up.resume();
+        watch(mine);
+      });
+    });
+    up.on("aborted", function () {
+      up._cut = !0;
+      again(mine);
+    });
+    up.on("error", function () {
+      again(mine);
+    });
+    up.on("end", ended);
+    watch(mine);
+  }
+  res.on("close", calm);
+  conn.pumping = !0;
+  read(first, turn, 0);
+}
 function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
   if (activeToken !== n) {
     var curTok = activeToken && tokens[activeToken],
@@ -1512,8 +1649,10 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
               })
             );
           }
-          (t.writeHead(o.statusCode || 200, d),
-            o.on("error", function () {
+          t.writeHead(o.statusCode || 200, d);
+          if (r.isLive && r.hlsState)
+            return void pumpSegment(o, t, r, s, u, p);
+          (o.on("error", function () {
               p();
             }),
             o.pipe(t));
@@ -1534,6 +1673,8 @@ function forward(e, t, r, n, resignTried, backupTries, refreshTried) {
           p();
         }),
           (retryUpstream = function (o) {
+            /* El segmento ya empezó: pumpSegment decide cómo continuarlo. */
+            if (u.pumping) return;
             (stats.errors++,
               (stats.lastError = String((o && (o.code || o.message)) || "error")),
               (stats.lastAt = Date.now()));
@@ -1934,6 +2075,7 @@ module.exports = {
       timeouts: stats.timeouts,
       badStatus: stats.badStatus,
       re409: stats.re409,
+      resumed: stats.resumed,
       lastError: stats.lastError,
       lastStatus: stats.lastStatus,
       lastAt: stats.lastAt,

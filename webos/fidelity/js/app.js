@@ -10165,6 +10165,7 @@
                       " | HTTP>=400 " +
                       (ps.badStatus || 0) +
                       (ps.re409 ? " (reintentos 409: " + ps.re409 + ")" : "") +
+                      (ps.resumed ? " | pedazos continuados: " + ps.resumed : "") +
                       (ps.lastError ? " | ultimo: " + Ka(ps.lastError) : "")
                     );
                   t.push.apply(t, liveAuthReportLines(ps, Date.now()));
