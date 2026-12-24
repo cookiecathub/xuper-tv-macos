@@ -1996,15 +1996,15 @@ function trackHeight(e) {
     n = t.match(/\d{3,4}\s*[x×]\s*(\d{3,4})/);
   return n
     ? parseInt(n[1], 10)
-    : /\b(4k|uhd|2160)\b/.test(t)
+    : /\b(4k|uhd|2160p?)\b/.test(t)
       ? 2160
-      : /\b1440\b/.test(t)
+      : /\b1440p?\b/.test(t)
         ? 1440
-        : /\b1080\b|\bfhd\b/.test(t)
+        : /\b1080p?\b|\bfhd\b/.test(t)
           ? 1080
-          : /\b720\b|\bhd\b/.test(t)
+          : /\b720p?\b|\bhd\b/.test(t)
             ? 720
-            : /\b480\b|\bsd\b/.test(t)
+            : /\b480p?\b|\bsd\b/.test(t)
               ? 480
               : 0;
 }

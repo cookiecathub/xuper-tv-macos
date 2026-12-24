@@ -7005,3 +7005,199 @@ body.is-focused {
 .dg-reason.is-focused {
   background: #e50914;
 }
+
+/* Aviso de capítulos nuevos */
+.alerts-box {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1000px;
+  padding: 40px 48px;
+  box-sizing: border-box;
+  background: #181818;
+  border-radius: 14px;
+  -webkit-transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%);
+}
+.alerts-title {
+  margin-bottom: 24px;
+  font-size: 40px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.alerts-row {
+  position: relative;
+  height: 132px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  background: #262626;
+  border-radius: 10px;
+}
+.alerts-row.is-focused {
+  background: #e50914;
+}
+.alerts-poster {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92px;
+  height: 132px;
+  object-fit: cover;
+}
+.alerts-name,
+.alerts-text {
+  position: absolute;
+  left: 120px;
+  right: 24px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.alerts-name {
+  top: 28px;
+  font-size: 30px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.alerts-text {
+  top: 74px;
+  font-size: 24px;
+  color: rgba(255, 255, 255, .8);
+}
+.alerts-more {
+  margin: 4px 0 12px;
+  font-size: 22px;
+  color: rgba(255, 255, 255, .6);
+}
+.alerts-close {
+  margin-top: 12px;
+}
+/* Serie con aviso y capítulos sin ver: marca sobre su portada. */
+.new-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 10px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 28px;
+  color: #ffffff;
+  background: #e50914;
+  border-radius: 4px;
+  z-index: 9;
+  pointer-events: none;
+}
+
+/* --- Ficha: cada bloque ocupa su franja y ninguno pisa al siguiente ---
+   Información 36-436, botones 446-500, temporadas y recomendados 526-1070. */
+.detail-meta {
+  height: 40px !important;
+  margin: 0 0 18px 0 !important;
+  -webkit-flex-wrap: nowrap !important;
+  flex-wrap: nowrap !important;
+  overflow: hidden !important;
+}
+.detail-meta .detail-badge {
+  -webkit-flex-shrink: 0 !important;
+  flex-shrink: 0 !important;
+  margin: 0 12px 0 0 !important;
+  white-space: nowrap !important;
+}
+.detail-meta .detail-badge-country {
+  -webkit-flex-shrink: 1 !important;
+  flex-shrink: 1 !important;
+  min-width: 0 !important;
+  margin-right: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.detail-badge-season {
+  background: #e50914 !important;
+  border-color: #e50914 !important;
+  color: #ffffff !important;
+}
+.detail-genres {
+  height: 54px !important;
+  overflow: hidden !important;
+}
+.detail-synopsis {
+  position: relative !important;
+}
+.detail-left.no-credits .detail-synopsis .text,
+.detail-left.has-credits .detail-synopsis .text {
+  -webkit-line-clamp: 2 !important;
+  max-height: 76px !important;
+}
+.detail-left.no-credits .detail-synopsis .text {
+  -webkit-line-clamp: 4 !important;
+  max-height: 152px !important;
+}
+.detail-synopsis.has-more .text {
+  padding-right: 120px !important;
+}
+.detail-more {
+  position: absolute !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  margin: 0 !important;
+  padding: 0 14px !important;
+  line-height: 36px !important;
+  color: #ffffff !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  border-radius: 8px !important;
+}
+#screen-detail.is-synopsis-open .detail-more {
+  bottom: 12px !important;
+  right: 16px !important;
+}
+.detail-player-center-btn {
+  position: absolute !important;
+  left: 20px !important;
+  bottom: 20px !important;
+  height: 48px !important;
+  padding: 0 20px 0 14px !important;
+  box-sizing: border-box !important;
+}
+.detail-player-label {
+  margin: 0 !important;
+  line-height: 44px !important;
+}
+.detail-bottom {
+  top: 526px !important;
+  height: 544px !important;
+}
+.detail-related {
+  margin: 0 0 14px 0 !important;
+}
+/* La barra dorada del diseño anterior caía sobre las temporadas. */
+.detail-related::before {
+  display: none !important;
+}
+.detail-grid {
+  height: 446px !important;
+  padding: 4px 0 0 0 !important;
+  -webkit-flex-grow: 0 !important;
+  flex-grow: 0 !important;
+  -webkit-flex-shrink: 0 !important;
+  flex-shrink: 0 !important;
+}
+.detail-grid .d-name {
+  height: 58px !important;
+}
+/* Con temporadas o episodios quedan 350 px: carátula más baja y título en una línea. */
+.detail-bottom.has-selectors .detail-grid {
+  height: 348px !important;
+}
+.detail-bottom.has-selectors .detail-grid .cell {
+  width: 200px !important;
+  min-width: 200px !important;
+  height: 340px !important;
+}
+.detail-bottom.has-selectors .detail-grid .poster {
+  width: 200px !important;
+  height: 288px !important;
+}
+.detail-bottom.has-selectors .detail-grid .d-name {
+  height: 30px !important;
+  -webkit-line-clamp: 1 !important;
+}

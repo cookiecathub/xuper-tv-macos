@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.176";
+  var APP_VERSION = "3.1.177";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -3984,6 +3984,7 @@
       s.gold ||
       (l.appendChild(e("div", "p-shade")),
         l.appendChild(e("div", "p-title", t.title))),
+      newBadge(l, t),
       (l._item = t),
       (l._activate = function () {
         ba(t);
@@ -4698,11 +4699,12 @@
               if (!o) {
                 fails = 0;
                 var isFirstPage = 1 === n,
-                  isLastPage = !(s && s.hasMore && l.length);
+                  isLastPage = !(s && s.hasMore && l.length),
+                  restored = !1;
                 ((Et = !0),
                   !liveChannelRestored &&
                   restoreLiveChannel() &&
-                  (liveChannelRestored = !0),
+                  (restored = liveChannelRestored = !0),
                   X.channel >= F.length && (X.channel = 0),
                   (isFirstPage || isLastPage) &&
                   (Qt(liveFavoritesOnly),
@@ -4710,7 +4712,9 @@
                   F[X.channel] && ae && (ae.textContent = F[X.channel].name),
                   "player" === X.screen && "live" === X.playerMode
                     ? ((isFirstPage || isLastPage) && ao())
-                    : isFirstPage && Wt(F[X.channel]));
+                    /* El último canal visto puede llegar en otra página: la
+                       vista previa cambia junto con el nombre. */
+                    : (isFirstPage || restored) && Wt(F[X.channel]));
               }
               if (
                 (r ||
@@ -4958,6 +4962,8 @@
     }
   }
   function Kt(e, t) {
+    /* Lo que elige el espectador manda sobre el último canal guardado. */
+    liveChannelRestored = !0;
     (e < 0 && (e = 0), e > F.length - 1 && (e = F.length - 1), (X.channel = e));
     "home" === X.screen && 0 === X.tab && Qt(liveFavoritesOnly, e);
     for (var a = 0; a < Fe.length; a++)
@@ -5392,7 +5398,235 @@
     );
   }
 
+  /* Avisos de capítulos nuevos. Se guarda la última temporada de cada serie y
+     cuántos capítulos tenía; al abrir la app o volver a ella se compara con el
+     portal. Una respuesta fallida o vacía no cambia nada. */
+  var ALERTS_KEY = "xuper_series_alerts_v1",
+    ALERTS_MAX = 40,
+    ALERTS_GAP = 36e5,
+    alerts = J(ALERTS_KEY, null) || {},
+    alertsBusy = !1,
+    alertsTimer = null;
+  function saveAlerts() {
+    K(ALERTS_KEY, alerts);
+  }
+  /* Clave guardada de la serie, reconocida desde cualquiera de sus temporadas. */
+  function alertKey(item) {
+    if (!item || !item.id) return "";
+    var ids = [String(item.id)],
+      lists = [item.seasons, item._catalogSeasons];
+    for (var l = 0; l < 2; l++)
+      for (var s = 0; lists[l] && s < lists[l].length; s++)
+        lists[l][s] && ids.push(String(lists[l][s].id));
+    for (var key in alerts)
+      if (Object.prototype.hasOwnProperty.call(alerts, key))
+        for (var i = 0; i < ids.length; i++)
+          if (ids[i] === key || (alerts[key].ids || []).indexOf(ids[i]) >= 0)
+            return key;
+    return "";
+  }
+  function isNewSeries(item) {
+    var key = alertKey(item);
+    return !!(key && alerts[key].isNew);
+  }
+  /* Marca "Nuevo" de una portada. Sin `item` se vuelve a evaluar el que tenía. */
+  function newBadge(card, item) {
+    if (item) card._alertItem = item;
+    var badge = card.querySelector(".new-badge"),
+      on = isNewSeries(card._alertItem);
+    if (on && !badge) card.appendChild(e("div", "new-badge", "Nuevo"));
+    else if (!on && badge) card.removeChild(badge);
+  }
+  function refreshNewBadges() {
+    var cards = document.querySelectorAll(".poster, .bento");
+    for (var i = 0; i < cards.length; i++) newBadge(cards[i]);
+  }
+  /* Al abrir la serie la marca ya cumplió. */
+  function seenAlert(item) {
+    var key = alertKey(item);
+    if (!key || !alerts[key].isNew) return;
+    delete alerts[key].isNew;
+    saveAlerts();
+    refreshNewBadges();
+  }
+  function toggleAlert(item) {
+    var key = alertKey(item);
+    if (key) {
+      delete alerts[key];
+      saveAlerts();
+      refreshNewBadges();
+      return !1;
+    }
+    if (!item || !item.id || Object.keys(alerts).length >= ALERTS_MAX) return !1;
+    key = String(item.id);
+    alerts[key] = {
+      id: key,
+      sid: key,
+      ids: [key],
+      sn: 0,
+      eps: -1,
+      at: 0,
+      title: String(item.title || "Serie").replace(/\s+T\d+$/i, ""),
+      poster: item.poster || ""
+    };
+    saveAlerts();
+    checkAlerts();
+    return !0;
+  }
+  function readAlert(rec, res) {
+    var list = (res && res.seasons) || [],
+      count = ((res && res.episodes) || []).length,
+      last = null,
+      number;
+    for (var i = 0; i < list.length; i++) {
+      if (!list[i] || !list[i].id) continue;
+      rec.ids.indexOf(String(list[i].id)) < 0 && rec.ids.push(String(list[i].id));
+      if (!last || (parseInt(list[i].number, 10) || 0) > (parseInt(last.number, 10) || 0))
+        last = list[i];
+    }
+    if (last && String(last.id) !== rec.sid) {
+      rec.sid = String(last.id);
+      return !0;
+    }
+    if (!count) return !1;
+    number = (last && parseInt(last.number, 10)) || rec.sn || 1;
+    if (rec.eps >= 0 && number > rec.sn) {
+      rec.fresh = { text: "Nueva temporada " + number };
+      rec.isNew = !0;
+    } else if (rec.eps >= 0 && count > rec.eps) {
+      var from = rec.fresh && rec.fresh.from >= 0 ? rec.fresh.from : rec.eps;
+      rec.isNew = !0;
+      if (!rec.fresh || rec.fresh.from >= 0)
+        rec.fresh = {
+          from: from,
+          text:
+            "Temporada " + number + " · " +
+            (count - from > 1
+              ? count - from + " episodios nuevos"
+              : "Episodio " + (res.episodes[count - 1].number || count))
+        };
+    }
+    rec.sn = number;
+    rec.eps = count;
+    return !1;
+  }
+  function checkAlerts() {
+    if (alertsBusy) return;
+    var due = [],
+      now = Date.now();
+    for (var key in alerts)
+      Object.prototype.hasOwnProperty.call(alerts, key) &&
+        !(now - (alerts[key].at || 0) < ALERTS_GAP) &&
+        due.push(key);
+    alertsBusy = !0;
+    var next = function () {
+      var rec = alerts[due.shift()],
+        moved = !1;
+      if (!rec) {
+        if (due.length) return next();
+        alertsBusy = !1;
+        saveAlerts();
+        refreshNewBadges();
+        freshAlerts().length && showAlerts();
+        return;
+      }
+      rec.at = now;
+      var ask = function () {
+        P("detail", { contentId: rec.sid }, function (err, res) {
+          if (!err && res && !1 !== res.returnValue && readAlert(rec, res) && !moved) {
+            moved = !0;
+            return ask();
+          }
+          next();
+        });
+      };
+      ask();
+    };
+    next();
+  }
+  function freshAlerts() {
+    var out = [];
+    for (var key in alerts)
+      Object.prototype.hasOwnProperty.call(alerts, key) &&
+        alerts[key].fresh &&
+        out.push(alerts[key]);
+    return out;
+  }
+  function clearFreshAlerts() {
+    freshAlerts().forEach(function (rec) {
+      delete rec.fresh;
+    });
+    saveAlerts();
+  }
+  function scheduleAlerts() {
+    alertsTimer && clearTimeout(alertsTimer);
+    alertsTimer = setTimeout(checkAlerts, 12e3);
+  }
+  /* Solo aparece en Inicio y sin otro aviso abierto; si no, espera su turno. */
+  function showAlerts() {
+    if (!freshAlerts().length) return;
+    if ("home" !== X.screen || document.hidden || (window.DialogManager && window.DialogManager.isOpen())) {
+      alertsTimer && clearTimeout(alertsTimer);
+      alertsTimer = setTimeout(showAlerts, 1e4);
+      return;
+    }
+    openAlertsDialog(freshAlerts().slice(0, 4), freshAlerts().length);
+  }
+  function openAlertsDialog(list, total) {
+    var old = t("dialog-alerts"),
+      box = e("div", "alerts-box"),
+      rows = e("div", "alerts-list"),
+      el = e("div", "dialog-donaciones-overlay dialog-alerts"),
+      close = e("button", "tg-btn tg-btn-secondary focusable alerts-close", "Cerrar"),
+      first = null;
+    old && old.parentNode && old.parentNode.removeChild(old);
+    el.id = "dialog-alerts";
+    box.appendChild(e("div", "alerts-title", "Capítulos nuevos"));
+    list.forEach(function (rec) {
+      var row = e("div", "alerts-row focusable"),
+        img = e("img", "alerts-poster"),
+        saved = { id: rec.sid, title: rec.title, poster: rec.poster, series: !0 };
+      /* Si ya se estaba viendo, se abre con su capítulo y minuto guardados. */
+      ((Q && Q.history) || []).forEach(function (seen) {
+        String(seen.id) === rec.sid && (saved = seen);
+      });
+      if (rec.poster) {
+        img.setAttribute("data-poster-src", rec.poster);
+        wirePosterFailover(img, row, saved, !1);
+        row.appendChild(img);
+        xLoadPoster(img);
+      }
+      row.appendChild(e("div", "alerts-name", rec.title));
+      row.appendChild(e("div", "alerts-text", rec.fresh.text));
+      row._activate = function () {
+        window.DialogManager.close("alertsDialog");
+        cn(saved);
+      };
+      row.onclick = row._activate;
+      first = first || row;
+      rows.appendChild(row);
+    });
+    box.appendChild(rows);
+    total > list.length &&
+      box.appendChild(e("div", "alerts-more", "Y " + (total - list.length) + " series más con capítulos nuevos"));
+    close._activate = function () {
+      window.DialogManager.close("alertsDialog");
+    };
+    close.onclick = close._activate;
+    box.appendChild(close);
+    el.appendChild(box);
+    t("dialog-donaciones").parentNode.appendChild(el);
+    window.DialogManager.open("alertsDialog", el, {
+      returnFocus: X.focus,
+      initialFocus: first,
+      fallbackFocus: function () {
+        return X.focus || firstFocusable();
+      },
+      onClose: clearFreshAlerts
+    });
+  }
   function scheduleStartNotices() {
+    scheduleAlerts();
     /* Primero el canal oficial; recién al cerrarlo se ofrece el aviso de
        donaciones. Si Telegram ya se vio, las donaciones salen directo. */
     if (telegramIsSeen()) maybeShowDonationsNotice();
@@ -5900,6 +6134,7 @@
       s.shade && l.appendChild(e("div", "bento-shade")),
       s.title && t && l.appendChild(e("div", "bento-title", t.title)),
       s.badge && l.appendChild(e("div", "bento-badge", s.badge)),
+      newBadge(l, t),
       (l._item = t),
       t &&
       (l._activate = function () {
@@ -5992,6 +6227,7 @@
           if (nextItem) {
             firstCard._item = nextItem;
             firstCard._activate = function () { ba(nextItem); };
+            newBadge(firstCard, nextItem);
             var imgEl = firstCard.querySelector(".bento-img");
             var newSrc = nextItem.landscape || nextItem.poster || "";
             if (imgEl && newSrc) {
@@ -6416,6 +6652,7 @@
       if (labelText) {
         card.appendChild(e("div", "history-rail-badge", labelText));
       }
+      newBadge(card, itemData);
 
       (function (savedItem) {
         card._activate = function () {
@@ -7031,6 +7268,7 @@
         }
 
         card.appendChild(e("div", "section-badge-cc", "CC"));
+        newBadge(card, it);
 
         var titleEl = e("div", "section-card-title", it.title || it.name || "Sin título");
         card.appendChild(titleEl);
@@ -7447,6 +7685,7 @@
     return u;
   }
   function ba(e) {
+    seenAlert(e);
     if (
       (setResumePosition(0, null),
         (X.detail = e),
@@ -7465,7 +7704,9 @@
       dn(e),
       _n(),
       xn(e),
-      Mn(e),
+      Mn(e, function () {
+        X.detail === e && showDetailQuality(e);
+      }),
       Ca(e),
       lt("detail"),
       Ce || lr());
@@ -7481,10 +7722,27 @@
           item &&
             "detail" === X.screen &&
             X.detail === item &&
-            (dn(item), Ca(item));
+            (dn(item), Ca(item), Mn(item, function () {
+              X.detail === item && showDetailQuality(item);
+            }));
         }));
   }
   window.openMovieDetail = ba;
+  /* Calidad real del título; sin dato todavía no se muestra ninguna. */
+  function showDetailQuality(item) {
+    var meta = oe && oe.querySelector(".detail-meta"),
+      info = un[Ln(item)],
+      best = trackHeights(info && info.tracks)[0];
+    if (!meta || !best || meta.querySelector(".detail-badge-quality")) return;
+    meta.insertBefore(
+      e("span", "detail-badge detail-badge-quality", heightLabel(best)),
+      meta.querySelector(".detail-badge-country")
+    );
+  }
+  /* El portal separa países y nombres con comas sin espacio. */
+  function spacedList(value) {
+    return String(value || "").replace(/\s*,\s*/g, ", ");
+  }
   function getBaseSeriesTitle(t) {
     if (!t) return "";
     return t.replace(/\s*(?:T\d+|S\d+|Temporada\s*\d+|Season\s*\d+).*$/i, "").trim().toLowerCase();
@@ -7668,10 +7926,8 @@
       dBadge.innerHTML = '<span class="detail-badge-icon">' + clockSvg() + '</span> ' + metaDur;
       metaWrap.appendChild(dBadge);
     }
-    var qBadge = e("span", "detail-badge detail-badge-quality", "4K UHD");
-    metaWrap.appendChild(qBadge);
     if (n.country && "—" !== n.country) {
-      metaWrap.appendChild(e("span", "detail-badge detail-badge-country", n.country));
+      metaWrap.appendChild(e("span", "detail-badge detail-badge-country", spacedList(n.country)));
     }
     oe.appendChild(metaWrap);
     if (n.tagline && "—" !== n.tagline && n.tagline !== n.title) {
@@ -7691,8 +7947,13 @@
       c || (c = 1);
       var v =
         n.updateCount || n.volumeCount || (n.episodes ? n.episodes.length : 0);
-      v && oe.appendChild(e("div", "detail-update", "Temporada " + c + "  ·  " + v + " Episodios"));
+      v && metaWrap.insertBefore(
+        e("span", "detail-badge detail-badge-season", "Temporada " + c + " · " + v + (1 === Number(v) ? " episodio" : " episodios")),
+        metaWrap.querySelector(".detail-badge-country")
+      );
     }
+
+    showDetailQuality(n);
 
     var f = e("div", "detail-genres");
     for (var h = 0; h < (n.genres || []).length; h++) {
@@ -7713,6 +7974,7 @@
         det.classList.toggle("is-synopsis-open", isOpen);
         moreBtn.textContent = isOpen ? "Menos" : "Más";
       };
+      w.classList.add("has-more");
       w.appendChild(moreBtn);
     }
     oe.appendChild(w);
@@ -7722,13 +7984,13 @@
       if (hasDirector) {
         var g = e("div", "detail-row");
         g.appendChild(e("span", "label", "Director : "));
-        g.appendChild(e("span", "val", n.director));
+        g.appendChild(e("span", "val", spacedList(n.director)));
         cred.appendChild(g);
       }
       if (hasActors) {
         var b = e("div", "detail-row");
         b.appendChild(e("span", "label", "Reparto : "));
-        b.appendChild(e("span", "val", n.actors));
+        b.appendChild(e("span", "val", spacedList(n.actors)));
         cred.appendChild(b);
       }
       oe.appendChild(cred);
@@ -7808,6 +8070,10 @@
         X.favs[String(n.id)] &&
         (k.classList.add("is-selected"),
           (k.querySelector(".detail-btn-label").textContent = "En favoritos"));
+      "subscribe" === T[_].kind &&
+        alertKey(n) &&
+        (k.classList.add("is-selected"),
+          (k.querySelector(".detail-btn-label").textContent = "Avisos activos"));
       (k._activate = (function (e, t) {
         return function () {
           if ("fullscreen" === e) Kr(t, X.detailEpisode);
@@ -7818,7 +8084,7 @@
             var i = this.querySelector(".detail-btn-label");
             i && (i.textContent = a ? "En favoritos" : "Favorito");
           } else if ("subscribe" === e) {
-            this.classList.toggle("is-selected");
+            this.classList.toggle("is-selected", toggleAlert(t));
             var subLbl = this.querySelector(".detail-btn-label");
             subLbl &&
               (subLbl.textContent = this.classList.contains("is-selected")
@@ -8157,6 +8423,7 @@
           relHeight = 36,
           relFont = 30,
           gridTop = relTop + 42;
+        de.classList[n || hasSeasonUi ? "add" : "remove"]("has-selectors");
         var m = e("div", "detail-related", "Quizás te guste");
         m.style.top = relTop + "px";
         m.style.fontSize = relFont + "px";
@@ -11535,6 +11802,7 @@
   }
   function cn(e) {
     if (e) {
+      seenAlert(e);
       for (var t = 0; t < l.length; t++)
         if (String(l[t].id) === String(e.id)) return ((ln = e), void ba(l[t]));
       for (var a = o(e.title || ""), i = 0; i < l.length; i++) {
@@ -12744,9 +13012,7 @@
       return;
     }
     vodResumeSeekTries++;
-    try {
-      xe.currentTime = vodResumeSeekAt;
-    } catch (e) { }
+    seekVod(vodResumeSeekAt);
   }
   function sameEpisode(a, b) {
     if (!a) return true;
@@ -13172,6 +13438,20 @@
       xFocusRestore(Pi, focused);
     }
   }
+  /* Resoluciones que ofrece de verdad un título, sin repetir y de mayor a menor. */
+  function trackHeights(tracks) {
+    var out = [];
+    for (var k = 0; tracks && k < tracks.length; k++) {
+      var h = Number(tracks[k] && tracks[k].height) || 0;
+      h && out.indexOf(h) < 0 && out.push(h);
+    }
+    return out.sort(function (a, b) {
+      return b - a;
+    });
+  }
+  function heightLabel(h) {
+    return h >= 2000 ? "4K" : h + "p";
+  }
   function refreshQualityOptions() {
     if (!ZiOptsQuality) return;
     var focused = xFocusIndex(ZiOptsQuality);
@@ -13180,43 +13460,21 @@
       mi = un[Ln(bn())],
       tracks = (mi && mi.tracks) || (info && info.availableTracks) || [],
       uhd = xUhdPanel(),
-      heights = [],
-      seen = {},
-      k,
-      h;
-    for (k = 0; k < tracks.length; k++) {
-      h = Number(tracks[k] && tracks[k].height) || 0;
-      if (!h) continue;
-      if (!uhd && h >= 2000) continue;
-      if (seen[h]) continue;
-      seen[h] = !0;
-      heights.push(h);
-    }
-    if (!seen[1080]) {
-      seen[1080] = !0;
-      heights.push(1080);
-    }
-    if (!seen[720]) {
-      seen[720] = !0;
-      heights.push(720);
-    }
-    heights.sort(function (a, b) {
-      return b - a;
-    });
+      heights = trackHeights(tracks).filter(function (h) {
+        return uhd || h < 2000;
+      }),
+      known = heights.length > 0,
+      only = 1 === heights.length ? heightLabel(heights[0]) : "",
+      k;
+    known || (heights = [1080, 720]);
     var cur = X.playback.quality || "auto",
       opts = [{ label: "Automática", value: "auto" }];
     for (k = 0; k < heights.length; k++)
-      opts.push({
-        label: heights[k] >= 2000 ? "4K" : heights[k] + "p",
-        value: String(heights[k]),
-      });
+      opts.push({ label: heightLabel(heights[k]), value: String(heights[k]) });
     var hasCur = !1;
     for (k = 0; k < opts.length; k++) if (opts[k].value === cur) hasCur = !0;
-    if (!hasCur)
-      opts.push({
-        label: /^\d+$/.test(cur) ? (/^(?:2160|2000)$/.test(cur) ? "4K" : cur + "p") : cur,
-        value: cur,
-      });
+    /* La preferencia guardada puede no existir en este título. */
+    if (!hasCur) cur = "auto";
     for (k = 0; k < opts.length; k++)
       (function (opt) {
         var b = e("button", "dps-btn focusable", opt.label);
@@ -13224,9 +13482,10 @@
           opt.value === cur && b.classList.add("is-selected"),
           (b._activate = function () {
             ((X.playback.quality = opt.value), (X.trackIndex = 0), Y(), ir());
-            "player" === X.screen &&
-              "vod" === X.playerMode &&
-              (jr("Cambiando calidad a " + opt.label + "…"), sr());
+            if ("player" !== X.screen || "vod" !== X.playerMode) return;
+            if (only) return Yt("Este título solo está en " + only);
+            jr("Cambiando calidad a " + opt.label + "…");
+            sr();
           }),
           ZiOptsQuality.appendChild(b));
       })(opts[k]);
@@ -13581,10 +13840,7 @@
                 Xi ? "a=" + Xi : ""
               );
               Gr(a);
-            } else if ((Gr(t), e > 0))
-              try {
-                xe.currentTime = e;
-              } catch (e) { }
+            } else if ((Gr(t), e > 0)) seekVod(e);
           } else X.streamError || jr("Sin fuente de reproducción");
         }));
     }
@@ -14782,10 +15038,65 @@
       stopVodJumpWatch();
       logVod("saltó al seguir", "estaba en " + ai(Math.floor(good)));
       jr("Volviendo a " + ai(Math.floor(good)) + "…");
-      try {
-        xe.currentTime = good;
-      } catch (e) { }
+      seekVod(good);
     }, 1e3);
+  }
+  /* En Modo Normal el televisor ubica cada salto por estimación y puede caer
+     lejos (en webOS 26 se midieron de 23 a 45 s de más). Informa primero el
+     minuto pedido y enseguida el real: con esa diferencia se pide una sola vez
+     más el lugar correcto. */
+  var vodSeekTimer = null;
+  function stopVodSeekCheck() {
+    vodSeekTimer && clearInterval(vodSeekTimer);
+    vodSeekTimer = null;
+  }
+  function seekVod(target) {
+    stopVodSeekCheck();
+    if (!xe) return;
+    try {
+      xe.currentTime = target;
+    } catch (e) { }
+    if (!(target > 3) || br || "vod" !== X.playerMode) return;
+    var url = gr,
+      began = Date.now(),
+      last = -1,
+      lastAt = 0,
+      played = 0,
+      steady = 0;
+    vodSeekTimer = setInterval(function () {
+      var now = Date.now(),
+        cur,
+        step,
+        off;
+      if (!xe || gr !== url || "player" !== X.screen || "vod" !== X.playerMode)
+        return stopVodSeekCheck();
+      if (xe.paused) {
+        began = now;
+        last = -1;
+        return;
+      }
+      if (now - began > 6e4) return stopVodSeekCheck();
+      if (xe.seeking || xe.readyState < 2) {
+        last = -1;
+        return;
+      }
+      cur = xe.currentTime || 0;
+      step = cur - last;
+      if (last >= 0 && step > 0 && step < (now - lastAt) / 1e3 + 1) {
+        played += step;
+        steady++;
+      } else steady = 0;
+      last = cur;
+      lastAt = now;
+      if (steady < 2) return;
+      stopVodSeekCheck();
+      off = cur - target - played;
+      if (Math.abs(off) < 8 || Math.abs(off) > 120) return;
+      logVod("salto corregido", (off > 0 ? "+" : "") + Math.round(off) + " s");
+      try {
+        xe.currentTime = Math.max(1, target - off);
+      } catch (e) { }
+    }, 500);
   }
   function Mr() {
     if (!xe) return;
@@ -14893,9 +15204,7 @@
       Ir = 0;
       var r = xe.duration || 0;
       (n < 0 && (n = 0), r > 0 && n > r - 1 && (n = r - 1));
-      try {
-        xe.currentTime = n;
-      } catch (e) { }
+      seekVod(n);
     } else Ir = 0;
   }
   function li(e) {
@@ -15194,7 +15503,7 @@
       watchVodStart(e);
       liveNoStart = !1;
       "live" === X.playerMode &&
-        (resetLiveLatencyGuard(), watchLiveStall(liveStartDelay(), 1));
+        (resetLiveLatencyGuard(), watchLiveStall(liveStartDelay(), 1), probeLiveStart(e));
       var i = /^(http:\/\/127\.0\.0\.1:\d+)/.exec(e);
       if ((i && (mr = i[1]), kr(e))) {
         br = e.split("?")[0];
@@ -15568,10 +15877,8 @@
             setResumePosition(0, null);
             if (resumeAt > 3) {
               vodResumeSeekAt = resumeAt;
-              try {
-                xe.currentTime = resumeAt;
-                jr("Reanudando desde " + ai(resumeAt) + "…");
-              } catch (e) { }
+              seekVod(resumeAt);
+              jr("Reanudando desde " + ai(resumeAt) + "…");
             }
           }
           if ("vod" === X.playerMode) {
@@ -16723,7 +17030,73 @@
     } catch (e) { }
   }
   function clearLiveStallWatch() {
+    liveProbeTimer && clearTimeout(liveProbeTimer);
+    liveProbeTimer = null;
+    liveProbeRun++;
     liveStallTimer && (clearTimeout(liveStallTimer), (liveStallTimer = null));
+  }
+  /* Un canal que el servidor ya no tiene responde 404 en menos de un segundo,
+     pero el televisor no lo informa. Mientras el canal no arranca se consulta
+     su lista; solo un 404 o 410 repetido adelanta el aviso. Una conexión lenta,
+     un rechazo (409) o un corte conservan la espera completa. */
+  var liveProbeTimer = null,
+    liveProbeRun = 0;
+  function probeLiveStart(url) {
+    var run = ++liveProbeRun,
+      gone = 0,
+      arm = function (ms) {
+        liveProbeTimer = setTimeout(ask, ms);
+      },
+      active = function () {
+        return (
+          run === liveProbeRun &&
+          gr === url &&
+          "live" === X.playerMode &&
+          "player" === X.screen &&
+          !X.streamError &&
+          xe &&
+          xe.readyState < 2
+        );
+      },
+      answer = function (status) {
+        if (!active() || (status >= 200 && status < 300)) return;
+        if (404 !== status && 410 !== status) return arm(3e3);
+        if (++gone < 2) return arm(2e3);
+        clearLiveStallWatch();
+        logLive("gone" + status);
+        if (liveStallRetries < 1) {
+          liveStallRetries++;
+          to(F[X.channel], !0, !0);
+          return;
+        }
+        liveNoStart = !0;
+        Dr();
+        jr("Este canal no está disponible ahora. Pulsa arriba o abajo para cambiar de canal.");
+      },
+      ask = function () {
+        liveProbeTimer = null;
+        if (!active()) return;
+        try {
+          var q = new XMLHttpRequest(),
+            over = !1,
+            end = function (status) {
+              if (over) return;
+              over = !0;
+              answer(status);
+            };
+          q.open("GET", url, !0);
+          q.timeout = 8e3;
+          q.onload = function () {
+            end(q.status);
+          };
+          q.onerror = q.ontimeout = function () {
+            end(0);
+          };
+          q.send();
+        } catch (e) { }
+      };
+    /* Un canal en .ts es un video continuo: consultarlo lo descargaría. */
+    /\.m3u8(\?|$)/i.test(url) && arm(5e3);
   }
   /* TV en vivo: no se hace seek ni se fuerza posición en HLS/TS en vivo;
      en webOS forzar currentTime en un flujo en vivo destruye el demuxer y causa
@@ -17479,6 +17852,7 @@
       try { Da(); } catch (e) { }
     } else {
       scheduleVideoSurfaceRestore();
+      scheduleAlerts();
     }
   }
   (window.addEventListener("beforeunload", lo),
