@@ -9627,49 +9627,49 @@
           e(
             "div",
             "dg-note",
-            "Comprueba si tu operador de internet está bloqueando los servidores de XuperTV. La app ya usa un DNS seguro (DNS-over-HTTPS) para evitarlo; esta prueba solo lo muestra."
+            "Comprueba si tu operador bloquea los servidores de XuperTV. La app ya usa un DNS seguro para evitarlo."
           )
         ),
-          t.appendChild(i(e("div", "sp-hr"), 0, 168, 1478, 1)));
+          t.appendChild(i(e("div", "sp-hr"), 0, 190, 1478, 1)));
         var n = e("div", "dg-btn focusable", "Analizar red");
-        i(n, 52, 188, 164, 60);
+        i(n, 52, 212, 446, 64);
         var r = e("div", "dg-btn dg-report-btn focusable", "Generar reporte");
-        i(r, 226, 188, 188, 60);
+        i(r, 519, 212, 446, 64);
         var btnSend = e("div", "dg-btn dg-report-btn focusable", "Enviar reporte");
-        i(btnSend, 424, 188, 184, 60);
+        i(btnSend, 986, 212, 446, 64);
         var q = e("div", "dg-btn dg-report-btn focusable", "Ver TV en vivo");
-        i(q, 618, 188, 178, 60);
+        i(q, 52, 294, 330, 64);
         /* v3.1.108 — Diagnóstico de Modo Fluido visible de un vistazo: no hace
            falta generar el reporte completo (que consulta la red y tarda hasta
            45 s). Este botón pide solo `ping`, que devuelve el estado del relay,
            la ruta y la copia de ffmpeg, y las últimas líneas del log. */
         var qs = e("div", "dg-btn dg-report-btn focusable", "Ver Modo Fluido");
-        i(qs, 806, 188, 194, 60);
+        i(qs, 402, 294, 330, 64);
         var btnReset = e("div", "dg-btn dg-report-btn focusable", "Nueva Identidad");
-        i(btnReset, 1010, 188, 200, 60);
+        i(btnReset, 752, 294, 330, 64);
         /* v3.1.132 — Reintento manual del registro de renovación de Modo Dev
            (el servicio ya expone devModeRenew; antes no había forma de usarlo). */
         var btnDev = e("div", "dg-btn dg-report-btn focusable", "Renovar Modo Dev");
-        i(btnDev, 1220, 188, 212, 60);
+        i(btnDev, 1102, 294, 330, 64);
         var o = e("div", "dg-summary", 'Pulsa "Analizar red" para empezar.');
-        i(o, 52, 262, 1380, 64);
+        i(o, 52, 370, 1380, 68);
         var s = e("div", "dg-head");
-        (i(s, 52, 340, 1380, 44),
+        (i(s, 52, 442, 1380, 44),
           s.appendChild(e("span", "dg-host", "Dominio")),
           s.appendChild(e("span", "dg-local", "DNS del televisor")),
           s.appendChild(e("span", "dg-state", "Estado")),
           s.appendChild(e("span", "dg-ip", "Dirección real (DNS seguro)")));
         var l = e("div", "dg-list");
-        i(l, 52, 388, 1380, 420);
+        i(l, 52, 490, 1380, 376);
         var d = e("div", "dg-env", "");
-        (i(d, 52, 816, 1380, 30), ($a = d));
+        (i(d, 52, 874, 1380, 30), ($a = d));
         var c = e(
           "div",
           "dg-foot",
           'Si el estado dice "Bloqueado", tu operador está interceptando el nombre del servidor, pero la app ya conecta por la dirección real. El reproductor Normal y el Modo Fluido usan este mismo DNS seguro. Si el vídeo sigue sin abrir con la conexión en verde, el bloqueo es por dirección: hace falta un túnel (VPN local).'
         );
         return (
-          i(c, 52, 852, 1380, 110),
+          i(c, 52, 908, 1380, 86),
           (n._activate = function () {
             Za(n, o, l);
           }),
@@ -9787,7 +9787,7 @@
                 );
                 var box = e("div", "dg-report", lines.join("\n"));
                 while (l.firstChild) l.removeChild(l.firstChild);
-                (l.appendChild(box),
+                (l.appendChild(box), xNetdiagReport(l, !0),
                   (o.className = "dg-summary ok"),
                   (o.textContent = "Log listo. Toma una foto de esta pantalla."),
                   rt(q));
@@ -9966,7 +9966,7 @@
                   );
                   var box = e("div", "dg-report", lines.join("\n"));
                   while (l.firstChild) l.removeChild(l.firstChild);
-                  (l.appendChild(box),
+                  (l.appendChild(box), xNetdiagReport(l, !0),
                     (o.className = "dg-summary ok"),
                     (o.textContent =
                       "Diagnostico de Modo Fluido listo. Toma una foto de esta pantalla."),
@@ -10272,7 +10272,7 @@
                   );
                 })(Xa.report)
               );
-              (i.appendChild(r),
+              (i.appendChild(r), xNetdiagReport(l, !0),
                 (t.className = "dg-summary ok"),
                 (t.textContent =
                   "Reporte listo. Toma una foto o pulsa Enviar reporte."));
@@ -10439,6 +10439,7 @@
           t.appendChild(qs),
           t.appendChild(btnReset),
           t.appendChild(btnDev),
+          xGridMoves([[n, r, btnSend], [q, qs, btnReset, btnDev]]),
           t.appendChild(o),
           t.appendChild(s),
           t.appendChild(l),
@@ -10942,8 +10943,31 @@
           : "bad"
       : "";
   }
+  /* Flechas entre filas de botones de distinto largo. A la izquierda del
+     primero decide la navegación general, que vuelve al menú. */
+  function xGridMoves(rows) {
+    for (var y = 0; y < rows.length; y++)
+      for (var x = 0; x < rows[y].length; x++)
+        (function (row, col) {
+          rows[row][col]._onMove = function (dir) {
+            var line = rows["up" === dir ? row - 1 : "down" === dir ? row + 1 : row],
+              next = "left" === dir ? col - 1 : "right" === dir ? col + 1 : col;
+            if (next < 0) return !1;
+            if (line && line !== rows[row])
+              next = Math.round((col / (rows[row].length - 1)) * (line.length - 1) - 0.01);
+            line && line[next] && rt(line[next]);
+            return !0;
+          };
+        })(y, x);
+  }
+  /* El reporte ocupa el lugar de la tabla de dominios y de sus notas. */
+  function xNetdiagReport(list, on) {
+    var panel = list.parentNode;
+    panel && panel.classList && panel.classList.toggle("is-report", on);
+  }
   function Ja(t, i, n) {
     a(i);
+    xNetdiagReport(i, !1);
     var r = (function (e) {
       switch (e) {
         case "ok":
@@ -11412,6 +11436,7 @@
       (i.textContent =
         "Consultando el DNS del televisor, el DNS seguro y los servidores…"),
       a(n),
+      xNetdiagReport(n, !1),
       n.appendChild(e("div", "dg-row", "Analizando…")));
     var s = !1,
       l = setTimeout(function () {
