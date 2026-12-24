@@ -476,6 +476,10 @@ function startHttpApi() {
           buf: Number(v.buf) || 0,
           ch: String(v.ch || "").slice(0, 40),
         });
+        if (Number(v.frz) > 0) {
+          liveLogRing[liveLogRing.length - 1].frz = Number(v.frz);
+          liveLogRing[liveLogRing.length - 1].ahead = Number(v.ahead) || 0;
+        }
       } catch (x) {}
     while (liveLogRing.length > 60) liveLogRing.shift();
     e.respond({

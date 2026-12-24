@@ -260,6 +260,7 @@ test("gold catalog cards show the title when poster data is missing or fails", (
     i(node) { return node; },
     ba() {},
     newBadge() {},
+    notePoster() {},
     xPosterProxyFallback() { return false; },
     xFreshPosterUrl(url) { return url; },
     xImgSmall: {},

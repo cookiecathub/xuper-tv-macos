@@ -3904,8 +3904,37 @@
       next();
     });
   }
+  /* Portadas de esta sesión para el reporte. Una que falla y luego carga deja
+     de contarse como faltante. */
+  var xPosterStats = { ok: 0, bad: 0, last: "", missing: {} };
+  function notePoster(img, loaded) {
+    var url = xFreshPosterUrl(img.getAttribute("data-poster-src") || "");
+    if (!url) return;
+    var known = xPosterStats.missing.hasOwnProperty(url);
+    if (loaded) {
+      xPosterStats.ok++;
+      if (known) {
+        delete xPosterStats.missing[url];
+        xPosterStats.bad--;
+      }
+    } else {
+      xPosterStats.last = (/^https?:\/\/([^\/:?#]+)/i.exec(url) || [])[1] || "direccion no valida";
+      if (!known && xPosterStats.bad < 500) {
+        xPosterStats.missing[url] = 1;
+        xPosterStats.bad++;
+      }
+    }
+  }
+  function posterReportText() {
+    if (!xPosterStats.ok && !xPosterStats.bad) return "sin datos";
+    return (
+      xPosterStats.ok + " cargadas | " + xPosterStats.bad + " sin imagen" +
+      (xPosterStats.bad ? " | ultima falla: " + xPosterStats.last : "")
+    );
+  }
   function wirePosterFailover(img, card, goldItem, gold) {
     var giveUp = function () {
+      notePoster(img, !1);
       if (img._placeholder) {
         img._usesPlaceholder = !0;
         img.src = img._placeholder;
@@ -3918,7 +3947,9 @@
       }
     };
     img.onload = function () {
-      if (this._usesPlaceholder || this._noShrink) return;
+      if (this._usesPlaceholder) return;
+      notePoster(this, !0);
+      if (this._noShrink) return;
       if (!(this.naturalWidth * this.naturalHeight > BIG_IMAGE_PIXELS)) return;
       var url = xFreshPosterUrl(this.getAttribute("data-poster-src") || "");
       if (this.src === xImgSmall[url]) {
@@ -10026,6 +10057,7 @@
                     t.push("TV en vivo: " + Ya(i.live)),
                     t.push("Películas/series: " + Ya(i.vod)),
                     t.push("Catálogo: " + catalogOriginText()),
+                    t.push("Portadas: " + posterReportText()),
                     t.push(
                       "Reproductor: " +
                       (X.playerMode || "sin reproducción") +
@@ -10112,6 +10144,7 @@
                         (ev.b0 ? "-" + ev.b0 : "") +
                         (ev.ns ? " ns=" + ev.ns : "") +
                         (ev.ch ? " " + Ka(ev.ch) : "") +
+                        liveFreezeText(ev) +
                         (ev.at
                           ? " | hace " + Math.max(0, Math.round((Date.now() - ev.at) / 1e3)) + "s"
                           : "") +
@@ -11297,9 +11330,19 @@
       for (var key in ev) copy[key] = ev[key];
       if (skipped) copy.skipped = skipped;
       skipped = 0;
+      var prev = out[out.length - 1];
+      /* El televisor avisa dos veces del mismo arranque: queda el último. */
+      if (
+        prev && "play" === ev.ev && "play" === prev.ev && prev.ch === ev.ch &&
+        Math.abs((ev.t || 0) - (prev.t || 0)) <= 1
+      )
+        out.pop();
       out.push(copy);
     }
     return out.slice(-max);
+  }
+  function liveFreezeText(ev) {
+    return ev.frz ? " | quieta " + ev.frz + "s con " + (ev.ahead || 0) + "s cargados" : "";
   }
   function Ka(e) {
     var t = String(null == e ? "" : e);
@@ -15342,6 +15385,7 @@
   }
   function zr(skipAbort) {
     xNextCardHide();
+    endLiveFreeze();
     (Lr(), "vod" === X.playerMode && xe) &&
       sn(
         br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
@@ -15915,7 +15959,7 @@
             xMeasureDuration(br, function (known) {
               known && br && oi(Vr(), Hr());
             }),
-            "live" === X.playerMode && watchLiveStall(20e3));
+            "live" === X.playerMode && (watchLiveStall(20e3), watchLiveFreeze()));
         }),
         (xe.onended = function () {
           "vod" === X.playerMode && Qn();
@@ -16997,7 +17041,7 @@
       localStorage.setItem(LIVE_TS_KEY, "1");
     } catch (e) { }
   }
-  function logLive(ev, el, name) {
+  function logLive(ev, el, name, freeze) {
     try {
       var xv = el || xe,
         b = xv && xv.buffered;
@@ -17015,6 +17059,8 @@
         b0: b && b.length ? Math.round(b.start(b.length - 1)) : 0,
         ns: (xv && xv.networkState) || 0,
         ch: String(name || (F[X.channel] && F[X.channel].name) || "").slice(0, 40),
+        frz: (freeze && freeze.frz) || 0,
+        ahead: (freeze && freeze.ahead) || 0,
       });
       if (liveLogBuf.length > 60) liveLogBuf.shift();
       liveLogTimer ||
@@ -17028,6 +17074,44 @@
           } catch (e) { }
         }, 1500));
     } catch (e) { }
+  }
+  /* Mide cuánto tiempo queda quieta la imagen de un canal que ya arrancó y
+     cuánto vídeo tenía cargado. Solo lo anota para el reporte: nunca pausa,
+     recarga ni cambia la posición. */
+  var liveFreezeTimer = null,
+    liveFreezeAt = 0,
+    liveFreezeSecs = 0,
+    liveFreezeAhead = 0,
+    liveFreezeCh = "";
+  function noteLiveFreeze() {
+    var secs = liveFreezeSecs;
+    liveFreezeSecs = 0;
+    secs >= 3 && logLive("congelado", null, liveFreezeCh, { frz: secs, ahead: liveFreezeAhead });
+  }
+  function endLiveFreeze() {
+    if (!liveFreezeTimer) return;
+    clearInterval(liveFreezeTimer);
+    liveFreezeTimer = null;
+    noteLiveFreeze();
+  }
+  function watchLiveFreeze() {
+    if (liveFreezeTimer || "live" !== X.playerMode || !xe) return;
+    liveFreezeAt = Number(xe.currentTime) || 0;
+    liveFreezeSecs = 0;
+    liveFreezeCh = (F[X.channel] && F[X.channel].name) || "";
+    liveFreezeTimer = setInterval(function () {
+      if ("live" !== X.playerMode || "player" !== X.screen || !xe || X.streamError)
+        return endLiveFreeze();
+      var at = Number(xe.currentTime) || 0,
+        moved = Math.abs(at - liveFreezeAt) > 0.05;
+      liveFreezeAt = at;
+      if (moved || document.hidden || (xe.paused && liveUserPaused)) return noteLiveFreeze();
+      liveFreezeSecs++;
+      try {
+        var b = xe.buffered;
+        liveFreezeAhead = b && b.length ? Math.max(0, Math.round(b.end(b.length - 1) - at)) : 0;
+      } catch (e) { }
+    }, 1e3);
   }
   function clearLiveStallWatch() {
     liveProbeTimer && clearTimeout(liveProbeTimer);
@@ -17235,6 +17319,7 @@
           (liveDecodeRetries = 0),
           (liveDecodeCooldown = 0));
       clearLiveStallWatch();
+      endLiveFreeze();
       logLive("zap");
       /* Al cambiar de canal o solicitar recarga, pausar y desmontar la señal
          anterior para que no siga sonando ni reproduciéndose de fondo mientras
