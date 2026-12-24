@@ -2706,13 +2706,6 @@ div, section, span { outline: none; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pi-uhd {
-  position: absolute;
-  top: 25px;
-  width: 58.5px; height: 28.5px;    /* 39dp x 19dp */
-  background: url(../assets/original/vod/vod_icon_tag_4k.png) center center no-repeat;
-  background-size: contain;
-}
 .pi-date {
   position: absolute;
   right: 100.5px; top: 34.5px;      /* 67dp / 23dp */
@@ -2720,14 +2713,6 @@ div, section, span { outline: none; }
   font-size: 31.5px;                /* 21sp */
   line-height: 40px;
   color: #d6d0c4;
-}
-.pi-range {
-  position: absolute;
-  right: 100.5px; top: 106.5px;     /* 71dp */
-  height: 36px;
-  font-size: 28.5px;                /* 19sp */
-  line-height: 36px;
-  color: #bfbfbf;
 }
 .pi-now {
   position: absolute;
@@ -2737,17 +2722,6 @@ div, section, span { outline: none; }
   font-size: 27px;                  /* 18sp */
   line-height: 34px;
   color: #c8912f;                   /* color_font_common */
-  white-space: nowrap;
-  overflow: hidden;
-}
-.pi-next {
-  position: absolute;
-  left: 1047px; top: 72px;          /* 245+400+53 dp */
-  width: 600px;
-  height: 34px;
-  font-size: 27px;
-  line-height: 34px;
-  color: #bfbfbf;
   white-space: nowrap;
   overflow: hidden;
 }
@@ -2791,7 +2765,6 @@ div, section, span { outline: none; }
    and made text look overprinted, so the live infobar stays intentionally
    limited to real programme/channel information. */
 .pi-menu, .pi-quality, .pi-scale, .pi-func, .pi-actions { display: none !important; }
-.pi-uhd { display: none !important; }
 
 .player-channels {
   position: absolute;

@@ -666,7 +666,6 @@
 .player-channels .pc-toolbar {
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
   margin-top: 14px !important;
   width: 100% !important;
 }
@@ -693,6 +692,10 @@
   box-sizing: border-box !important;
 }
 
+/* Márgenes y no "gap": webOS 4 y anteriores no lo aplican en flex. */
+.player-channels .pc-toolbar-btn + .pc-toolbar-btn {
+  margin-left: 10px !important;
+}
 .player-channels .pc-toolbar-btn svg {
   display: inline-block !important;
   width: 24px !important;
@@ -960,12 +963,13 @@
   position: absolute !important;
   left: 0 !important;
   right: 0 !important;
+  top: auto !important;
   bottom: 0 !important;
   width: 1920px !important;
-  height: 180px !important;
-  background: -webkit-linear-gradient(top, transparent 0%, rgba(8, 9, 12, 0.75) 25%, rgba(8, 9, 12, 0.98) 100%) !important;
-  background: linear-gradient(180deg, transparent 0%, rgba(8, 9, 12, 0.75) 25%, rgba(8, 9, 12, 0.98) 100%) !important;
-  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  height: 330px !important;
+  border: 0 !important;
+  background: -webkit-linear-gradient(top, transparent 0%, rgba(0, 0, 0, 0.72) 45%, rgba(0, 0, 0, 0.94) 100%) !important;
+  background: linear-gradient(180deg, transparent 0%, rgba(0, 0, 0, 0.72) 45%, rgba(0, 0, 0, 0.94) 100%) !important;
   z-index: 90 !important;
   box-sizing: border-box !important;
 }
@@ -975,114 +979,180 @@
 }
 
 .pi-logo {
-  position: absolute !important;
-  left: 80px !important;
-  top: 40px !important;
-  width: 130px !important;
-  height: 90px !important;
-  background-size: contain !important;
-  background-position: center !important;
-  background-repeat: no-repeat !important;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.8)) !important;
+  position: absolute;
+  left: 84px;
+  top: 92px;
+  width: 190px;
+  height: 126px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, .08);
+  background-size: contain;
+  background-origin: content-box;
+  padding: 18px;
+  box-sizing: border-box;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
-.pi-index {
-  position: absolute !important;
-  left: 235px !important;
-  top: 45px !important;
-  width: 100px !important;
-  height: 70px !important;
-  font-size: 56px !important;
-  line-height: 70px !important;
-  font-weight: 900 !important;
-  color: #ffffff !important;
-  text-align: left !important;
-  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.95) !important;
+.pi-main {
+  position: absolute;
+  left: 306px;
+  top: 88px;
+  width: 1240px;
 }
 
-.pi-namerow {
-  position: absolute !important;
-  left: 360px !important;
-  top: 36px !important;
-  height: 60px !important;
-  width: 1050px !important;
-  display: flex !important;
-  align-items: center !important;
+.pi-tags {
+  height: 38px;
+  line-height: 34px;
+  white-space: nowrap;
+}
+
+.pi-tags span {
+  display: inline-block;
+  height: 34px;
+  margin-right: 14px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, .45);
+  border-radius: 6px;
+  box-sizing: border-box;
+  font-size: 20px;
+  line-height: 32px;
+  font-weight: 700;
+  color: #ffffff;
+  vertical-align: top;
+}
+
+.pi-tags .pi-index {
+  position: static;
+  width: auto;
+  padding: 0;
+  border: 0;
+  font-size: 30px;
+}
+
+.pi-tags .pi-live {
+  border-color: #e50914;
+  background: #e50914;
+}
+
+.pi-tags .pi-fav {
+  border-color: transparent;
+  color: #f5c518;
 }
 
 .pi-name {
-  position: static !important;
-  font-size: 44px !important;
-  line-height: 56px !important;
-  font-weight: 900 !important;
-  color: #ffffff !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  text-shadow: 0 4px 16px rgba(0, 0, 0, 0.95) !important;
-}
-
-.pi-uhd {
-  display: inline-block !important;
-  position: static !important;
-  margin-left: 20px !important;
-  width: 60px !important;
-  height: 30px !important;
-  background: url(../assets/original/vod/vod_icon_tag_4k.png) center center no-repeat !important;
-  background-size: contain !important;
+  position: static;
+  width: auto;
+  max-width: 1240px;
+  height: 60px;
+  margin-top: 6px;
+  font-size: 48px;
+  line-height: 60px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pi-now {
-  position: absolute !important;
-  left: 360px !important;
-  top: 104px !important;
-  font-size: 26px !important;
-  font-weight: 800 !important;
-  color: #ffffff !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 14px !important;
+  position: static;
+  width: auto;
+  height: 34px;
+  font-size: 25px;
+  line-height: 34px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, .72);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.pi-now::before {
-  content: "● EN VIVO" !important;
-  display: inline-block !important;
-  padding: 4px 14px !important;
-  border-radius: 8px !important;
-  background: rgba(229, 9, 20, 0.28) !important;
-  border: 1px solid #e50914 !important;
-  color: #ff3b30 !important;
-  font-size: 18px !important;
-  font-weight: 900 !important;
-  letter-spacing: 0.5px !important;
+.pi-side {
+  position: absolute;
+  right: 84px;
+  top: 112px;
+  text-align: right;
+  white-space: nowrap;
 }
 
-.pi-next {
-  position: absolute !important;
-  left: 650px !important;
-  top: 104px !important;
-  font-size: 23px !important;
-  font-weight: 700 !important;
-  color: #9ca3af !important;
+.pi-clock {
+  font-size: 52px;
+  line-height: 58px;
+  font-weight: 700;
+  color: #ffffff;
 }
 
 .pi-date {
-  position: absolute !important;
-  right: 80px !important;
-  top: 48px !important;
-  font-size: 28px !important;
-  font-weight: 800 !important;
-  color: #ffffff !important;
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9) !important;
+  position: static;
+  width: auto;
+  height: auto;
+  font-size: 24px;
+  line-height: 32px;
+  text-align: right;
+  color: rgba(255, 255, 255, .72);
 }
 
-.pi-range {
-  position: absolute !important;
-  right: 80px !important;
-  top: 98px !important;
-  font-size: 22px !important;
-  font-weight: 600 !important;
-  color: #a1a1aa !important;
+.pi-tips {
+  position: absolute;
+  left: 84px;
+  right: 84px;
+  bottom: 38px;
+  height: 36px;
+  white-space: nowrap;
+}
+
+.pi-tips .vod-tip {
+  display: inline-block;
+  margin: 0 44px 0 0;
+  padding: 0;
+  line-height: 34px;
+  color: #ffffff;
+}
+
+.vod-key .vod-down {
+  margin-left: 6px;
+  border-top: 10px solid #ffffff;
+  border-bottom: 0;
+}
+
+.pi-tips .vod-key .vod-left {
+  margin-right: 0;
+}
+
+/* Número de canal escrito con el control */
+.live-number {
+  display: none;
+  position: absolute;
+  right: 84px;
+  top: 70px;
+  z-index: 95;
+  max-width: 760px;
+  padding: 20px 32px;
+  border-radius: 14px;
+  box-sizing: border-box;
+  background: rgba(20, 20, 20, .94);
+  text-align: right;
+}
+
+.live-number.is-active {
+  display: block;
+}
+
+.live-number-digits {
+  font-size: 76px;
+  line-height: 84px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.live-number-name {
+  font-size: 28px;
+  line-height: 38px;
+  color: rgba(255, 255, 255, .78);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pi-seek,
@@ -6576,7 +6646,6 @@ body.is-focused {
   height: 56px !important;
   display: flex !important;
   align-items: center !important;
-  gap: 10px !important;
   overflow: hidden !important;
 }
 .player-channels .pc-recent-label {
@@ -6590,11 +6659,11 @@ body.is-focused {
 }
 .player-channels .pc-recent-chip {
   position: relative !important;
+  margin-left: 10px !important;
   flex: 1 1 0 !important;
   min-width: 0 !important;
   display: flex !important;
   align-items: center !important;
-  gap: 8px !important;
   height: 56px !important;
   padding: 0 12px !important;
   border-radius: 12px !important;
@@ -6608,7 +6677,18 @@ body.is-focused {
   width: 32px !important;
   height: 32px !important;
   border-radius: 6px !important;
-  background: rgba(0, 0, 0, 0.35) !important;
+}
+.player-channels .pc-recent-chip.has-logo {
+  flex: 0 0 112px !important;
+  width: 112px !important;
+}
+.player-channels .pc-recent-chip.has-logo .rc-logo {
+  flex: 0 0 84px !important;
+  width: 84px !important;
+  height: 44px !important;
+}
+.player-channels .pc-recent-chip.has-logo .rc-name {
+  display: none !important;
 }
 .player-channels .pc-recent-chip .rc-name {
   flex: 1 1 auto !important;

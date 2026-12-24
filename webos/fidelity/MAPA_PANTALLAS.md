@@ -400,9 +400,9 @@ Título `65/81`; separador `165`; cuerpo `52/213`; correo al pie con
 | Logo de canal | `201×120px` en `109.5/60` | `.pi-logo` |
 | Índice | `48px` en `367.5/13.5` | `.pi-index` |
 | Nombre | `40.5px` a la derecha del índice + `30px` | `.pi-name` |
-| Badge UHD | `58.5×28.5` | `.pi-uhd` |
+| Calidad real de la imagen | `20px` | `.pi-res` |
 | Fecha | derecha `100.5`, top `34.5` | `.pi-date` |
-| Ahora / después | `27px`, y `72` | `.pi-now`, `.pi-next` |
+| Ahora / después | `27px`, y `72` | `.pi-now` |
 | Barra de progreso | `left 370.5`, `right 271.5`, top `118`, alto `6` | `.pi-seek` |
 | Fila de menús | top `149.5` | `.pi-menu`, `.pi-quality`, `.pi-scale`, `.pi-func` |
 | Acciones | top `151.5`, márgenes derechos 446/389/333/249/219/151/107/50 | `.pi-actions`, `.pi-act` |
