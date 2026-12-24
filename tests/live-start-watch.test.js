@@ -192,7 +192,7 @@ function preview() {
   var box = {
     X: { screen: 'home', tab: 0, channel: 0 }, F: [{ name: 'A', channelCode: 'a' }],
     Ot: video(), Nt: 0, Rt: null, Vt: '', qt: { textContent: '' }, requests: [], logs: [],
-    document: { hidden: false }, liveTsExt: 0, D: function () {},
+    document: { hidden: false }, liveTsExt: 0, D: function () {}, renderHomeRecents: function () {},
     ie: { classList: {
       add: function (n) { classes[n] = 1; },
       remove: function () { for (var i = 0; i < arguments.length; i++) delete classes[arguments[i]]; },

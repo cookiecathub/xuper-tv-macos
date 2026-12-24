@@ -1,6 +1,6 @@
 !(function () {
   "use strict";
-  var APP_VERSION = "3.1.178";
+  var APP_VERSION = "3.1.179";
   window.APP_VERSION = APP_VERSION;
   /* v3.1.137 — Registro ligero de errores de la app (sin URLs ni tokens)
      para incluirlo en el reporte de soporte entre distintos modelos de LG. */
@@ -1407,7 +1407,10 @@
       e &&
       (X.adultEnabled || !isAdultLiveChannel(e)) &&
       (!liveFavoritesOnly || !!X.liveFavorites[liveChannelKey(e)]) &&
-      (!t || o((e.name || "") + " " + (e.category || "")).indexOf(o(t)) >= 0)
+      (!t ||
+        o((e.name || "") + " " + (e.category || "")).indexOf(o(t)) >= 0 ||
+        (/^\d+$/.test(t) &&
+          0 === String(e.index || "").indexOf(String(parseInt(t, 10)))))
     );
   }
   function toggleLiveFavorite(e) {
@@ -1441,6 +1444,104 @@
       Q.recentChannels = recent;
       K($, Q);
     } catch (e) { }
+  }
+  /* Canal anterior y número directo. */
+  var LIVE_BACK_MIN_MS = 5e3,
+    liveSeenKey = "",
+    liveSeenAt = 0,
+    liveBackKey = "",
+    liveDigits = "",
+    liveDigitsTimer = null;
+  /* Los canales que solo se recorren no cuentan como canal anterior. */
+  function noteLiveChannel(ch) {
+    var key = ch ? liveChannelKey(ch) : "";
+    if (!key || key === liveSeenKey) return;
+    if (liveSeenKey && liveSeenAt && Date.now() - liveSeenAt >= LIVE_BACK_MIN_MS)
+      liveBackKey = liveSeenKey;
+    liveSeenKey = key;
+    liveSeenAt = 0;
+  }
+  function noteLivePlaying() {
+    liveSeenAt || (liveSeenAt = Date.now());
+  }
+  function liveBackIndex() {
+    var keys = [liveBackKey].concat((Q && Q.recentChannels) || []),
+      now = F[X.channel] ? liveChannelKey(F[X.channel]) : "";
+    for (var k = 0; k < keys.length; k++)
+      if (keys[k] && keys[k] !== now)
+        for (var n = 0; n < F.length; n++)
+          if (
+            liveChannelKey(F[n]) === keys[k] &&
+            (X.adultEnabled || !isAdultLiveChannel(F[n]))
+          )
+            return n;
+    return -1;
+  }
+  function liveBackChannel() {
+    var target = liveBackIndex(),
+      from = F[X.channel];
+    if (target < 0) return void Yt("Todavía no hay un canal anterior");
+    Kt(target, !1);
+    liveBackKey = from ? liveChannelKey(from) : "";
+    pi();
+  }
+  function liveNumberIndex() {
+    var wanted = parseInt(liveDigits, 10);
+    for (var n = 0; n < F.length; n++)
+      if (
+        (parseInt(F[n].index, 10) || n + 1) === wanted &&
+        (X.adultEnabled || !isAdultLiveChannel(F[n]))
+      )
+        return n;
+    return -1;
+  }
+  function endLiveNumber(go) {
+    var target = go ? liveNumberIndex() : -1;
+    liveDigitsTimer && clearTimeout(liveDigitsTimer);
+    liveDigitsTimer = null;
+    liveDigits = "";
+    showLiveNumber("");
+    if (target >= 0 && target !== X.channel) {
+      Kt(target, !1);
+      pi();
+    }
+  }
+  function liveNumberKey(code) {
+    if ("player" !== X.screen || "live" !== X.playerMode || X.channelsOpen)
+      return !1;
+    var digit =
+      code >= 48 && code <= 57 ? code - 48 : code >= 96 && code <= 105 ? code - 96 : -1;
+    if (digit < 0) {
+      if (!liveDigits) return !1;
+      if (13 === code) return endLiveNumber(!0), !0;
+      if (461 === code || 27 === code || 8 === code) {
+        dt = lastBackKeyDown = Date.now();
+        return endLiveNumber(!1), !0;
+      }
+      endLiveNumber(!1);
+      return !1;
+    }
+    liveDigits = (liveDigits + digit).slice(-4);
+    var found = liveNumberIndex();
+    showLiveNumber(
+      liveDigits,
+      found >= 0 ? F[found].name || "" : "No existe ese canal"
+    );
+    liveDigitsTimer && clearTimeout(liveDigitsTimer);
+    liveDigitsTimer = setTimeout(function () {
+      endLiveNumber(!0);
+    }, 1800);
+    return !0;
+  }
+  /* Fin: canal anterior y número directo. */
+  function showLiveNumber(number, name) {
+    var box = t("live-number");
+    if (!box) return;
+    a(box);
+    box.classList.toggle("is-active", !!number);
+    if (!number) return;
+    box.appendChild(e("div", "live-number-digits", number));
+    box.appendChild(e("div", "live-number-name", name));
   }
   function restoreLiveChannel() {
     var key = Q && Q.liveChannel,
@@ -1768,7 +1869,7 @@
       }
       /* Rects are screen pixels, scroll offsets are layout pixels: a 720p web
          view scales the app, so the episode list stopped short of the focus. */
-      if (t.classList.contains("pe-episodes") || t.classList.contains("pe-seasons")) {
+      if (t.classList.contains("pe-episodes") || t.classList.contains("pe-seasons") || t.classList.contains("pcat-grid")) {
         if (i.height > 0) deltaY *= t.offsetHeight / i.height;
         if (i.width > 0) deltaX *= t.offsetWidth / i.width;
       }
@@ -2443,7 +2544,7 @@
         return void (e.preventDefault && e.preventDefault());
       }
     }
-    if (xNextCardKey(t, a))
+    if (xNextCardKey(t, a) || liveNumberKey(t))
       return void (
         e.preventDefault && e.preventDefault(),
         e.stopPropagation && e.stopPropagation()
@@ -2827,23 +2928,19 @@
           } else {
             if (38 === t)
               return (
-                X.channel > 0
-                  ? Kt(X.channel - 1, !1)
-                  : F.length && Kt(F.length - 1, !1),
+                stepLiveChannel(-1, !1),
                 pi(),
                 void (e.preventDefault && e.preventDefault())
               );
             if (40 === t)
               return (
-                X.channel < F.length - 1
-                  ? Kt(X.channel + 1, !1)
-                  : F.length && Kt(0, !1),
+                stepLiveChannel(1, !1),
                 pi(),
                 void (e.preventDefault && e.preventDefault())
               );
             if (37 === t)
               return (no(), void (e.preventDefault && e.preventDefault()));
-            X.infobar ? ci() : pi();
+            return (liveBackChannel(), void (e.preventDefault && e.preventDefault()));
           }
         }
       }
@@ -3130,12 +3227,7 @@
                 return (Ue[0] ? rt(Ue[0]) : !0, !0);
               }
               if ("left" === e) return !0;
-              if ("down" === e) {
-                var t = Fe.filter(function (e) {
-                  return e._channel === X.channel;
-                })[0];
-                return (t ? rt(t) : Fe[0] && rt(Fe[0]), !0);
-              }
+              if ("down" === e) return focusBelowFast();
               return !1;
             }),
             (r._onMove = function (e) {
@@ -3146,12 +3238,7 @@
                 if (fs) return (rt(fs), !0);
                 return (Ue[0] ? rt(Ue[0]) : !0, !0);
               }
-              if ("down" === e) {
-                var t = Fe.filter(function (e) {
-                  return e._channel === X.channel;
-                })[0];
-                return (t ? rt(t) : Fe[0] && rt(Fe[0]), !0);
-              }
+              if ("down" === e) return focusBelowFast();
               return !1;
             }),
             (o._onMove = function (e) {
@@ -3162,12 +3249,7 @@
                 if (fs) return (rt(fs), !0);
                 return (Ue[0] ? rt(Ue[0]) : !0, !0);
               }
-              if ("down" === e) {
-                var t = Fe.filter(function (e) {
-                  return e._channel === X.channel;
-                })[0];
-                return (t ? rt(t) : Fe[0] && rt(Fe[0]), !0);
-              }
+              if ("down" === e) return focusBelowFast();
               return !1;
             }),
             (c._onMove = function (e) {
@@ -3181,12 +3263,7 @@
                 if (fs) return (rt(fs), !0);
                 return (Ue[0] ? rt(Ue[0]) : !0, !0);
               }
-              if ("down" === e) {
-                var t = Fe.filter(function (e) {
-                  return e._channel === X.channel;
-                })[0];
-                return (t ? rt(t) : Fe[0] && rt(Fe[0]), !0);
-              }
+              if ("down" === e) return focusBelowFast();
               return !1;
             }),
             bindMagicActivate(i),
@@ -3197,7 +3274,17 @@
             a.appendChild(r),
             a.appendChild(o),
             a.appendChild(c),
-            t.appendChild(a));
+            t.appendChild(a),
+            setHomeRecentHost(e("div", "live-recent")),
+            t.appendChild(homeRecentHost));
+        })(),
+        (function () {
+          var head = e("div", "live-head");
+          liveHead = e("div", "live-head-name");
+          liveHeadCount = e("div", "live-head-count");
+          head.appendChild(liveHead);
+          head.appendChild(liveHeadCount);
+          t.appendChild(head);
         })(),
         (re = e("div", "live-list scrollable")),
         t.appendChild(re),
@@ -3411,7 +3498,7 @@
           r.appendChild(e("div", "tab-pill"));
           var o = e("div", "tab-icon");
           ((o.innerHTML = B[z[n].icon] || ""), r.appendChild(o));
-          var s = e("div", "tab-title", z[n].label);
+          var s = e("div", "tab-title", xTabTitle(z[n].label));
           (r.appendChild(s),
             (r._tab = n),
             (r._activate = (function (e) {
@@ -4401,7 +4488,8 @@
     liveFavoritesOnly = !1,
     liveSearchText = "",
     liveSearchOpen = !1,
-    liveSearchInput = null;
+    liveSearchInput = null,
+    liveSearchCount = null;
   function updatePlayerCatBadge() {
     if (Se) {
       var b = Se.querySelector('.pc-cat-badge');
@@ -4420,6 +4508,7 @@
     }
     if ("player" === X.screen) {
       hr(channelIndex);
+      if ("live" === X.playerMode) ao();
     } else if ("home" === X.screen) {
       Qt(liveFavoritesOnly);
     }
@@ -4467,7 +4556,7 @@
         previewLeft = !0;
         jt();
       }
-    } else if (previewLeft) {
+    } else if ((renderHomeRecents(), previewLeft)) {
       previewLeft = !1;
       0 === X.tab && Wt(F[X.channel]);
     }
@@ -4662,7 +4751,7 @@
     ((X.channel = 0),
       Qt(liveFavoritesOnly),
       hr(),
-      F[0] && ae && (ae.textContent = F[0].name),
+      F[0] && homeLiveTitle(F[0]),
       "player" === X.screen &&
       "live" === X.playerMode &&
       (ao(), to(F[0], !0)),
@@ -4729,9 +4818,12 @@
                  veía como "24/7 Freddy's Nightmares"). */
               if (!o) {
                 fails = 0;
+                renderHomeRecents();
                 var isFirstPage = 1 === n,
                   isLastPage = !(s && s.hasMore && l.length),
                   restored = !1;
+                /* Antes de pintar: la lista completa ya no está "cargando". */
+                isLastPage && (At = !1);
                 ((Et = !0),
                   !liveChannelRestored &&
                   restoreLiveChannel() &&
@@ -4740,7 +4832,7 @@
                   (isFirstPage || isLastPage) &&
                   (Qt(liveFavoritesOnly),
                     "player" === X.screen && X.channelsOpen && hr()),
-                  F[X.channel] && ae && (ae.textContent = F[X.channel].name),
+                  F[X.channel] && homeLiveTitle(F[X.channel]),
                   "player" === X.screen && "live" === X.playerMode
                     ? ((isFirstPage || isLastPage) && ao())
                     /* El último canal visto puede llegar en otra página: la
@@ -4801,10 +4893,13 @@
               if (o && Et && fails < 2)
                 return (fails++, void setTimeout(e, 900));
               if (o && Et) {
+                At = !1;
+                "player" === X.screen && X.channelsOpen && hr(X.channel);
                 (Qt(liveFavoritesOnly),
                   Yt("Lista incompleta: el portal no respondió. Vuelve a elegir la categoría."));
-                return void (At = !1);
+                return;
               }
+              o || rememberCategoryCount(a);
               ((At = !1),
                 o &&
                 !Et &&
@@ -4826,7 +4921,105 @@
       n = Math.min(e.length, i + Ke);
     return e.slice(Math.max(0, n - Ke), n);
   }
+  /* Fila de recientes debajo de la vista previa. Solo se rehace si cambia la
+     lista, para no perder el foco mientras el portal entrega más páginas. */
+  var homeRecentHost = null,
+    homeRecentKey = null;
+  function setHomeRecentHost(host) {
+    homeRecentHost = host;
+    homeRecentKey = null;
+  }
+  /* "DESTACADOS" se muestra "Destacados"; las siglas ("TV") quedan igual. */
+  function xTabTitle(label) {
+    return label.length < 3 ? label : label.charAt(0) + label.slice(1).toLowerCase();
+  }
+  var liveHead = null,
+    liveHeadCount = null;
+  function updateLiveHead() {
+    if (!liveHead) return;
+    var total = visibleLiveIndexes().length;
+    liveHead.textContent = liveFavoritesOnly ? "Favoritos" : (Mt && Mt.name) || "Canales";
+    liveHeadCount.textContent = At || !total ? "" : 1 === total ? "1 canal" : total + " canales";
+  }
+  function xChannelNumber(index) {
+    return index < 10 ? "0" + index : "" + index;
+  }
+  function homeLiveTitle(channel) {
+    if (ae)
+      ae.textContent =
+        (channel.index ? xChannelNumber(channel.index) + "   " : "") + (channel.name || "");
+  }
+  function homeCurrentRow() {
+    return (
+      Fe.filter(function (row) {
+        return row._channel === X.channel;
+      })[0] || Fe[0]
+    );
+  }
+  function focusBelowFast() {
+    var card = homeRecentHost && homeRecentHost.querySelector(".live-recent-card"),
+      target = card || homeCurrentRow();
+    target && rt(target);
+    return !0;
+  }
+  function renderHomeRecents() {
+    if (!homeRecentHost) return;
+    var list = recentLiveIndexes(),
+      key = list
+        .map(function (n) {
+          return n + ":" + liveChannelKey(F[n]);
+        })
+        .join("|"),
+      cards = homeRecentHost.querySelectorAll(".live-recent-card"),
+      hadFocus =
+        X.focus && X.focus.classList.contains("live-recent-card")
+          ? X.focus._key
+          : "",
+      n;
+    if (key === homeRecentKey) {
+      for (n = 0; n < cards.length; n++)
+        cards[n].classList.toggle("is-current", cards[n]._channel === X.channel);
+      return;
+    }
+    homeRecentKey = key;
+    a(homeRecentHost);
+    if (list.length) {
+      homeRecentHost.appendChild(e("div", "live-recent-label", "Recientes"));
+      cards = list.map(function (index, pos) {
+        var card = e("div", "live-recent-card focusable"),
+          logo = e("div", "lr-logo");
+        card._channel = index;
+        card._key = liveChannelKey(F[index]);
+        F[index].logo && (logo.style.backgroundImage = "url(" + F[index].logo + ")");
+        card.appendChild(logo);
+        card.appendChild(e("div", "lr-name", F[index].name || ""));
+        card.classList.toggle("is-current", index === X.channel);
+        card._activate = function () {
+          Kt(index, !0);
+          Yr("live");
+        };
+        card._onMove = function (dir) {
+          if ("up" === dir) rt(document.querySelector(".live-fast .f-srch"));
+          else if ("left" === dir) cards[pos - 1] && rt(cards[pos - 1]);
+          else if ("right" === dir) rt(cards[pos + 1] || homeCurrentRow());
+          return !0;
+        };
+        bindMagicActivate(card, function () {
+          Kt(index, !0);
+        });
+        homeRecentHost.appendChild(card);
+        return card;
+      });
+    }
+    if (hadFocus && "home" === X.screen)
+      rt((list.length &&
+        (cards.filter(function (card) {
+          return card._key === hadFocus;
+        })[0] || cards[0])) || document.querySelector(".live-fast .f-srch"));
+  }
   function Qt(t, currentChannel) {
+    renderHomeRecents();
+    updateLiveHead();
     var previousFocus = X.focus,
       previousChannel =
         previousFocus && void 0 !== previousFocus._channel
@@ -4855,7 +5048,7 @@
               (r.style.backgroundSize = "contain"),
               (r.style.backgroundRepeat = "no-repeat"),
               (r.style.backgroundPosition = "center"));
-          var o = e("div", "row-play"),
+          var o = e("div", "row-num", F[i].index ? xChannelNumber(F[i].index) : ""),
             s = e("div", "row-name", F[i].name),
             isFav = !!(X.liveFavorites[liveChannelKey(F[i])] || F[i].fav),
             star = e(
@@ -4950,7 +5143,7 @@
             (homeRows[i] = n),
             Fe.push(n));
         }
-        (F[X.channel] && ae && (ae.textContent = F[X.channel].name), Jt());
+        (F[X.channel] && homeLiveTitle(F[X.channel]), Jt());
         /* Gt() vuelve a crear filas al terminar una página del catálogo. Sin
            esto X.focus apunta a una fila destruida y desaparece el naranja. */
         if (
@@ -4983,11 +5176,12 @@
         return e._channel === X.channel;
       })[0];
       if (e) {
-        var t = 120 * Fe.indexOf(e),
+        var t = e.offsetTop,
+          h = e.offsetHeight,
           a = Math.max(0, re.scrollHeight - re.clientHeight),
           i = re.scrollTop;
         (t < i && (i = t),
-          t + 100.5 > i + re.clientHeight && (i = t + 100.5 - re.clientHeight),
+          t + h > i + re.clientHeight && (i = t + h - re.clientHeight),
           smoothScroll(re, null, Math.max(0, Math.min(a, i)), 180));
       }
     }
@@ -4999,7 +5193,7 @@
     "home" === X.screen && 0 === X.tab && Qt(liveFavoritesOnly, e);
     for (var a = 0; a < Fe.length; a++)
       Fe[a].classList.toggle("is-current", Fe[a]._channel === e);
-    (F[e] && ae && (ae.textContent = F[e].name),
+    (F[e] && homeLiveTitle(F[e]),
       Jt(),
       "player" === X.screen
         ? (!(function () {
@@ -5014,7 +5208,7 @@
       isVisibleLiveChannel(F[t]) && e.push(t);
     return e;
   }
-  function stepLiveChannel(dir) {
+  function stepLiveChannel(dir, force) {
     var visible = visibleLiveIndexes();
     if (!visible || !visible.length) {
       visible = [];
@@ -5025,7 +5219,7 @@
     if (pos === -1) pos = 0;
     var nextPos = (pos + dir + visible.length) % visible.length;
     var target = visible[nextPos];
-    Kt(target, !0);
+    Kt(target, !1 !== force);
     if ("home" === X.screen && 0 === X.tab) {
       var row = Fe.filter(function (e) { return e._channel === target; })[0];
       if (row) {
@@ -13895,9 +14089,9 @@
       !0
     );
   }
-  function sr() {
+  function sr(at) {
     if (xe) {
-      var e = br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
+      var e = "number" == typeof at ? at : br ? Cr + (xe.currentTime || 0) : xe.currentTime || 0,
         t = X.playerItem;
       /* v3.1.117 — Marca que esta reapertura es en una posición buscada. */
       xSmoothSeekRestart = e > 3 ? Date.now() : 0;
@@ -14093,27 +14287,43 @@
           : "left" === e
             ? (no(), !0)
             : "right" === e
-              ? (ro(), !0)
+              ? (X.channelsOpen ? ro() : liveBackChannel(), !0)
               : "up" === e
-                ? (Kt(X.channel - 1), !0)
-                : "down" === e && (Kt(X.channel + 1), !0);
+                ? (stepLiveChannel(-1, !1), !0)
+                : "down" === e && (stepLiveChannel(1, !1), !0);
       }),
       (Ce._activate = function () {
         "vod" !== X.playerMode ? (X.infobar ? ui() : pi()) : di();
       }),
-      we.appendChild(e("div", "pi-logo")),
-      we.appendChild(e("div", "pi-index")));
-    var d = e("div", "pi-namerow"),
-      c = e("div", "pi-name");
+      we.appendChild(e("div", "pi-logo")));
+    var d = e("div", "pi-main"),
+      c = e("div", "pi-tags"),
+      p = e("div", "pi-side"),
+      tips = e("div", "pi-tips");
+    c.appendChild(e("span", "pi-index"));
+    c.appendChild(e("span", "pi-live", "EN VIVO"));
+    c.appendChild(e("span", "pi-res"));
+    c.appendChild(e("span", "pi-fav", "★ Favorito"));
     d.appendChild(c);
-    var p = e("div", "pi-uhd");
-    ((p.style.left = "20px"),
-      d.appendChild(p),
-      we.appendChild(d),
-      we.appendChild(e("div", "pi-date")),
-      we.appendChild(e("div", "pi-range")),
-      we.appendChild(e("div", "pi-now")),
-      we.appendChild(e("div", "pi-next")));
+    d.appendChild(e("div", "pi-name"));
+    d.appendChild(e("div", "pi-now"));
+    p.appendChild(e("div", "pi-clock"));
+    p.appendChild(e("div", "pi-date"));
+    [
+      ["<i class='vod-up'></i><i class='vod-down'></i>", "Cambiar canal", ""],
+      ["<i class='vod-left'></i>", "Lista de canales", ""],
+      ["<i class='vod-right'></i>", "Canal anterior", "pi-back"],
+    ].forEach(function (tip) {
+      var box = e("div", "vod-tip"),
+        key = e("span", "vod-key");
+      key.innerHTML = tip[0];
+      box.appendChild(key);
+      box.appendChild(e("span", tip[2], tip[1]));
+      tips.appendChild(box);
+    });
+    we.appendChild(d);
+    we.appendChild(p);
+    we.appendChild(tips);
     var u = e("div", "pi-seek");
     (u.appendChild(e("div", "bar")),
       we.appendChild(u),
@@ -14247,8 +14457,8 @@
     (Se.appendChild(C), dr(), hr());
     var w = e("div", "pc-menu");
     (w.appendChild(e("div", "ic")),
-      w.appendChild(e("div", "l1", "[OK] Reproducir  •  [AMARILLO / →] Favorito")),
-      w.appendChild(e("div", "l2", "[SALIR] Pantalla completa  •  ← Menú")),
+      w.appendChild(e("div", "l1", "OK Ver canal  •  → Favorito")),
+      w.appendChild(e("div", "l2", "ATRÁS Pantalla completa")),
       Se.appendChild(w));
   }
   function closeLiveChannelSearch(returnFocus) {
@@ -14257,23 +14467,33 @@
       Se && Se.classList && Se.classList.remove("pc-searching"),
       liveSearchInput && liveSearchInput.blur && liveSearchInput.blur(),
       (liveSearchInput = null),
+      (liveSearchCount = null),
       e && e.parentNode && e.parentNode.removeChild(e),
       hr(X.channel),
-      returnFocus && rt(returnFocus));
+      returnFocus && at(returnFocus)
+        ? rt(returnFocus)
+        : "player" === X.screen && X.channelsOpen && fr(X.channel));
+  }
+  function showSearchCount(total) {
+    if (liveSearchCount)
+      liveSearchCount.textContent =
+        total < 1 ? (At ? "Buscando…" : "Sin resultados") : 1 === total ? "1 canal" : total + " canales";
   }
   function openLiveChannelSearch(returnFocus) {
     if (!Se) return;
     if (liveSearchOpen) return void closeLiveChannelSearch(returnFocus);
     liveSearchOpen = !0;
     var box = e("div", "pc-search-box"),
-      label = e("label", "pc-search-label", "Buscar canal"),
       input = document.createElement("input"),
       clear = e("button", "pc-search-clear focusable", "Limpiar");
     ((input.type = "search"),
       (input.className = "pc-search-input focusable"),
-      (input.placeholder = "Escribe el nombre del canal"),
+      (input.placeholder = "Nombre o número"),
+      input.setAttribute("aria-label", "Buscar canal por nombre o número"),
+      (liveSearchCount = e("div", "pc-search-count")),
       (input.value = liveSearchText),
       (input._onMove = function (e) {
+        if ("right" === e) return (rt(clear), !0);
         return "left" === e || "up" === e
           ? (closeLiveChannelSearch(returnFocus), !0)
           : "down" === e &&
@@ -14301,10 +14521,10 @@
         }
         return !1;
       }),
-      label.appendChild(input),
-      box.appendChild(label),
+      box.appendChild(input),
+      box.appendChild(liveSearchCount),
       box.appendChild(clear),
-      Se.appendChild(box),
+      recentHost.parentNode.insertBefore(box, recentHost),
       Se.classList.add("pc-searching"),
       (liveSearchInput = input),
       hr(X.channel),
@@ -14422,6 +14642,47 @@
       e && t && vr(e, t);
     }
   }
+  /* Categorías de TV por grupos. Una categoría desconocida cae en Temas. */
+  var LIVE_COUNTRIES =
+    /^(venezuela|colombia|ecuador|chile|mexico|peru|bolivia|uruguay|paraguay|panama|puerto rico|espana|costa rica|estados unidos|usa|centroamerica|honduras|el salvador|republica dominicana|argentina|guatemala|nicaragua|cuba|brasil|portugal|italia|canada)$/;
+  function liveCategoryGroups(cats) {
+    var groups = [
+      { title: "Principales", items: [] },
+      { title: "Temas", items: [] },
+      { title: "Eventos y pases", items: [] },
+      { title: "Países", items: [] },
+      { title: "Más", items: [] },
+    ];
+    for (var i = 0; i < cats.length; i++) {
+      var name = o(cats[i].name || "").replace(/^[^a-z0-9]+|\s+$/g, ""),
+        at = 1;
+      if (cats[i].isAddon || /^(desde internet|playback|18\+)/.test(name)) at = 4;
+      else if (/^(todos?|all|mas popular|vivo gratis|24\/7|full hd|hd\+)/.test(name)) at = 0;
+      else if (LIVE_COUNTRIES.test(name)) at = 3;
+      else if (/\b(pass|ppv|eventos?)\b/.test(name)) at = 2;
+      groups[at].items.push(cats[i]);
+    }
+    return groups.filter(function (group) {
+      return group.items.length;
+    });
+  }
+  function categoryNeighbour(rows, row, col, dir) {
+    if ("left" === dir || "right" === dir)
+      return rows[row][col + ("left" === dir ? -1 : 1)] || null;
+    var next = rows[row + ("up" === dir ? -1 : 1)];
+    return next ? next[Math.min(col, next.length - 1)] : null;
+  }
+  /* El portal no informa cuántos canales tiene una categoría: se guarda al
+     terminar de cargarla. */
+  function rememberCategoryCount(id) {
+    for (var total = 0, i = 0; i < F.length; i++)
+      (X.adultEnabled || !isAdultLiveChannel(F[i])) && total++;
+    var counts = Q.liveCounts || (Q.liveCounts = {});
+    if (!total || counts[id] === total) return;
+    counts[id] = total;
+    K($, Q);
+  }
+  /* Fin: categorías de TV. */
   var categoryPickerReturnFocus = null;
   function pr(returnFocus) {
     categoryPickerReturnFocus = returnFocus || X.focus;
@@ -14459,14 +14720,16 @@
         a(Ge);
         if (Qe) {
           Qe.textContent = cats.length
-            ? cats.length + " categorías · selecciona para ver canales"
+            ? cats.length + " categorías"
             : "Cargando categorías…";
         }
-        var catTiles = [];
-        for (var i = 0; i < cats.length; i++) {
-          (function (catObj, idx) {
+        var COLS = 5,
+          catRows = [],
+          addTile = function (catObj, row, col) {
             var tile = e("div", "pcat-tile focusable");
             tile.appendChild(e("div", "pcat-name", catObj.name));
+            var known = Q.liveCounts && Q.liveCounts[catObj.id];
+            known && tile.appendChild(e("div", "pcat-count", known));
             if (Mt && Mt.id === catObj.id) tile.classList.add("is-selected");
             tile._cat = catObj;
             tile._activate = function () {
@@ -14494,29 +14757,22 @@
               });
             };
             tile._onMove = function (dir) {
-              var cols = 4;
-              if ("left" === dir && idx % cols > 0) {
-                if (catTiles[idx - 1]) return rt(catTiles[idx - 1]), !0;
-              }
-              if ("right" === dir && idx % cols < cols - 1) {
-                if (catTiles[idx + 1]) return rt(catTiles[idx + 1]), !0;
-              }
-              if ("up" === dir) {
-                if (idx - cols >= 0 && catTiles[idx - cols]) return rt(catTiles[idx - cols]), !0;
-                var pCloseBtn = t("pcat-close");
-                if (pCloseBtn && at(pCloseBtn)) return rt(pCloseBtn), !0;
-                return !0;
-              }
-              if ("down" === dir) {
-                if (idx + cols < catTiles.length && catTiles[idx + cols]) return rt(catTiles[idx + cols]), !0;
-                return !0;
-              }
-              return !1;
+              var next = categoryNeighbour(catRows, row, col, dir),
+                pCloseBtn = t("pcat-close");
+              if (next) rt(next);
+              else if ("up" === dir && pCloseBtn && at(pCloseBtn)) rt(pCloseBtn);
+              return !0;
             };
             Ge.appendChild(tile);
-            catTiles.push(tile);
-          })(cats[i], i);
-        }
+            catRows[row].push(tile);
+          };
+        liveCategoryGroups(cats).forEach(function (group) {
+          Ge.appendChild(e("div", "pcat-group", group.title));
+          for (var i = 0; i < group.items.length; i++) {
+            i % COLS || catRows.push([]);
+            addTile(group.items[i], catRows.length - 1, i % COLS);
+          }
+        });
       })();
       var selTile = Ge.querySelector(".pcat-tile.is-selected") || ot(Ge);
       if (window.DialogManager) {
@@ -14629,30 +14885,30 @@
   /* Acceso rápido a los últimos canales. Usa el mismo modelo de foco que el
      resto del riel: cada chip guarda su índice real en F y se construye dentro
      de #pc-recent. */
+  function recentLiveIndexes() {
+    var keys = (Q && Q.recentChannels) || [],
+      found = [],
+      seen = {},
+      i,
+      j;
+    for (i = 0; i < keys.length && found.length < 5; i++) {
+      if (!keys[i] || seen[keys[i]]) continue;
+      for (j = 0; j < F.length; j++)
+        if (liveChannelKey(F[j]) === keys[i]) {
+          if (X.adultEnabled || !isAdultLiveChannel(F[j])) {
+            seen[keys[i]] = !0;
+            found.push(j);
+          }
+          break;
+        }
+    }
+    return found;
+  }
   function renderRecentChannels() {
     if (!recentHost) return;
     a(recentHost);
-    var keys = (Q && Q.recentChannels) || [],
-      chips = [],
-      seen = {},
-      i,
-      j,
-      idx,
-      key;
-    for (i = 0; i < keys.length && chips.length < 5; i++) {
-      key = keys[i];
-      if (!key || seen[key]) continue;
-      idx = -1;
-      for (j = 0; j < F.length; j++)
-        if (liveChannelKey(F[j]) === key) {
-          idx = j;
-          break;
-        }
-      if (idx < 0) continue;
-      if (!X.adultEnabled && isAdultLiveChannel(F[idx])) continue;
-      seen[key] = !0;
-      chips.push(idx);
-    }
+    var chips = recentLiveIndexes(),
+      i;
     if (!chips.length) {
       recentHost.style.display = "none";
       if (Se) Se.classList.remove("has-recents");
@@ -14673,6 +14929,13 @@
             logo.style.backgroundSize = "contain";
             logo.style.backgroundRepeat = "no-repeat";
             logo.style.backgroundPosition = "center";
+            chip.className += " has-logo";
+            /* Sin logo (dirección caída) vuelve el nombre. */
+            var probe = new Image();
+            probe.onerror = function () {
+              chip.classList.remove("has-logo");
+            };
+            probe.src = F[channelIndex].logo;
           }
           chip.appendChild(logo);
           chip.appendChild(e("div", "rc-name", F[channelIndex].name || ""));
@@ -14769,11 +15032,14 @@
             i.appendChild(n));
         }
         var visible = visibleLiveIndexes();
+        showSearchCount(visible.length);
         if (!visible.length) {
           var s = e(
             "div",
             "pc-empty-channels",
-            liveSearchText
+            At
+              ? "Cargando canales…"
+              : liveSearchText
               ? "No hay canales que coincidan con la búsqueda"
               : liveFavoritesOnly
                 ? "Aún no tienes canales favoritos en esta categoría"
@@ -14851,6 +15117,7 @@
                 if ("right" === t) return (rt(favoriteButton), !0);
                 if ("up" === t) {
                   if (e > 0) fr(visible[e - 1]);
+                  else if (liveSearchInput) rt(liveSearchInput);
                   else if (0 === e) {
                     var a = Se.querySelector(".pc-row-addon-promo");
                     if (a) rt(a);
@@ -15120,13 +15387,45 @@
      lejos (en webOS 26 se midieron de 23 a 45 s de más). Informa primero el
      minuto pedido y enseguida el real: con esa diferencia se pide una sola vez
      más el lugar correcto. */
-  var vodSeekTimer = null;
+  var vodSeekTimer = null,
+    vodGoal = 0,
+    vodGoalAt = 0,
+    vodPlayedUrl = "",
+    vodDecodeRetries = 0,
+    vodDecodeAt = 0;
+  function noteVodPlaying() {
+    "vod" === X.playerMode && (vodPlayedUrl = gr);
+  }
+  /* En webOS 26 el decodificador a veces falla (código 3) tras varios saltos y
+     la imagen quedaba congelada. El vídeo ya se estaba viendo: se reabre en el
+     minuto pedido, con un límite para los títulos que la TV no puede abrir. */
+  function reopenAfterDecodeError() {
+    if (br || "vod" !== X.playerMode || !X.playerItem) return !1;
+    if (!vodPlayedUrl || vodPlayedUrl !== gr) return !1;
+    var now = Date.now(),
+      at = now - vodGoalAt < 2e4 ? vodGoal : (xe && xe.currentTime) || 0,
+      item = X.playerItem;
+    now - vodDecodeAt > 12e4 && (vodDecodeRetries = 0);
+    if (vodDecodeRetries >= 3) return !1;
+    vodDecodeRetries++;
+    vodDecodeAt = now;
+    vodPlayedUrl = "";
+    stopVodSeekCheck();
+    logVod("reabierto tras error 3", Math.round(at) + " s");
+    jr("Reconectando vídeo…");
+    setTimeout(function () {
+      "vod" === X.playerMode && X.playerItem === item && sr(at);
+    }, 0);
+    return !0;
+  }
   function stopVodSeekCheck() {
     vodSeekTimer && clearInterval(vodSeekTimer);
     vodSeekTimer = null;
   }
   function seekVod(target) {
     stopVodSeekCheck();
+    vodGoal = target;
+    vodGoalAt = Date.now();
     if (!xe) return;
     try {
       xe.currentTime = target;
@@ -15687,7 +15986,11 @@
               }, wdMs)));
           })(e));
       } else ((br = ""), (Cr = 0), Lr());
-      (jr("Conectando con el vídeo…"), (X.streamError = ""));
+      (jr(
+        "live" === X.playerMode && F[X.channel]
+          ? "Abriendo " + (F[X.channel].name || "canal") + "…"
+          : "Conectando con el vídeo…"
+      ), (X.streamError = ""));
       try {
         xe.preload = "auto";
       } catch (e) { }
@@ -15751,6 +16054,7 @@
             return;
           }
         }
+        if (3 === t && reopenAfterDecodeError()) return;
         /* Modo Fluido es la red de seguridad: si el relay no entrega un vídeo
            que la TV pueda decodificar (err 2/3/4/6 o cualquier código de error), se vuelve a Modo Normal una
            sola vez por título en lugar de terminar en "no se pudo abrir el
@@ -15971,6 +16275,7 @@
         (xe.onplaying = function () {
           vodUserPaused = !1;
           vodResumeSeekCheck();
+          noteVodPlaying();
           try {
             var ptP = window.__xuperTiming;
             ptP &&
@@ -15979,7 +16284,7 @@
               (ptP.firstFrameMs = Date.now() - ptP.playT0);
           } catch (e) { }
           (clearLiveStallWatch(),
-            "live" === X.playerMode && (logLive("play"), rememberLiveTs()),
+            "live" === X.playerMode && (logLive("play"), rememberLiveTs(), noteLivePlaying(), ao()),
             "live" === X.playerMode &&
             (resetLiveLatencyGuard(),
               (liveStallLastTime = Number(xe.currentTime) || 0)),
@@ -17340,6 +17645,7 @@
         var idx = F.indexOf(e);
         if (idx >= 0) X.channel = idx;
       }
+      noteLiveChannel(e);
       /* Se guarda solo cuando el canal realmente empieza a reproducirse, no
          al recorrer la lista con el cursor. */
       rememberLiveChannel();
@@ -17365,7 +17671,7 @@
       } catch (errZap) { }
       var doResolveLive = function () {
         var t = ++Zr;
-        (jr("Cargando señal " + (e.name || "") + "…"),
+        (jr("Abriendo " + (e.name || "canal") + "…"),
           P(
             "resolveLive",
             e.streamUrl
@@ -17446,30 +17752,48 @@
     b.classList.toggle("is-on", smooth);
     b.textContent = smooth ? "Modo Fluido" : "";
   }
+  /* Alto real de la imagen: el nombre del canal no garantiza la calidad. */
+  function liveQualityText() {
+    var h = (xe && xe.readyState >= 2 && xe.videoHeight) || 0;
+    return h ? heightLabel(h) : "";
+  }
+  function xBackLabel() {
+    var n = liveBackIndex();
+    return n < 0 ? "Canal anterior" : "Volver a " + (F[n].name || "canal anterior");
+  }
+  function liveClock() {
+    var d = new Date();
+    return d.getHours() + ":" + ("0" + d.getMinutes()).slice(-2);
+  }
   function ao() {
     var e = "live" === X.playerMode,
       t = F[X.channel] || {},
       a = we.querySelector(".pi-index"),
       i = we.querySelector(".pi-name"),
       n = we.querySelector(".pi-date"),
-      o = we.querySelector(".pi-range"),
       s = we.querySelector(".pi-now"),
-      d = we.querySelector(".pi-next"),
-      c = we.querySelector(".pi-uhd"),
+      c = we.querySelector(".pi-res"),
       p = we.querySelector(".pi-logo");
     if (e)
       (Me && Me.classList.remove("is-active"),
-        (a.style.display = "block"),
         (a.textContent = r(t.index || X.channel + 1)),
         (i.textContent = t.name || ""),
         (n.textContent = xTodayLabel()),
-        (o.style.display = t.time ? "block" : "none"),
-        (o.textContent = t.time || ""),
-        (s.style.display = "block"),
-        (s.textContent = xLiveProgramTitle(t.now)),
-        (d.style.display = t.next ? "block" : "none"),
-        t.next && (d.textContent = "Siguiente: " + t.next),
-        (c.style.display = t.uhd ? "block" : "none"),
+        (we.querySelector(".pi-clock").textContent = liveClock()),
+        (s.textContent = [
+          t.time || "",
+          xLiveProgramTitle(t.now),
+          t.next ? "Siguiente: " + t.next : "",
+        ]
+          .filter(Boolean)
+          .join("  ·  ")),
+        (c.textContent = liveQualityText()),
+        (c.style.display = c.textContent ? "" : "none"),
+        (we.querySelector(".pi-fav").style.display = X.liveFavorites &&
+          X.liveFavorites[liveChannelKey(t)]
+          ? ""
+          : "none"),
+        (we.querySelector(".pi-back").textContent = xBackLabel()),
         (p.style.display = "block"),
         p &&
         (t.logo
@@ -17529,8 +17853,9 @@
       if (e) {
         rt(e);
         var t = e.parentNode,
-          a = 111 * X.channel;
-        (a < t.scrollTop || a + 109.5 > t.scrollTop + t.clientHeight) &&
+          /* Hay canales ocultos: la posición sale de la fila, no del número. */
+          a = e.offsetTop;
+        (a < t.scrollTop || a + e.offsetHeight > t.scrollTop + t.clientHeight) &&
           smoothScroll(t, null, Math.max(0, a - 120), 180);
       }
     }

@@ -88,7 +88,7 @@ test("changing mode while playing keeps one start position", () => {
       xe: { currentTime }, br: "", Cr: 0, X: { playerItem: {} }, Xi: 0, vodAacForced: false, xSmoothSeekRestart: 0, opened: [],
       zr() {}, jr() {}, Qr: (item, done) => done(resolved), kr: (u) => /:8787\//.test(u), Gr: (u) => context.opened.push(u),
     };
-    vm.runInNewContext(relayHelpers + slice("function sr() {", "function seekByPointer(") + "sr();", context);
+    vm.runInNewContext(relayHelpers + slice("function sr(", "function seekByPointer(") + "sr();", context);
     return context.opened;
   };
   assert.deepEqual(switchMode("http://127.0.0.1:8787/t/a.ts?start=296", 337.4), ["http://127.0.0.1:8787/t/a.ts?start=337"]);
