@@ -3278,6 +3278,14 @@
             setHomeRecentHost(e("div", "live-recent")),
             t.appendChild(homeRecentHost));
         })(),
+        (function () {
+          var head = e("div", "live-head");
+          liveHead = e("div", "live-head-name");
+          liveHeadCount = e("div", "live-head-count");
+          head.appendChild(liveHead);
+          head.appendChild(liveHeadCount);
+          t.appendChild(head);
+        })(),
         (re = e("div", "live-list scrollable")),
         t.appendChild(re),
         Qt(!1),
@@ -3490,7 +3498,7 @@
           r.appendChild(e("div", "tab-pill"));
           var o = e("div", "tab-icon");
           ((o.innerHTML = B[z[n].icon] || ""), r.appendChild(o));
-          var s = e("div", "tab-title", z[n].label);
+          var s = e("div", "tab-title", xTabTitle(z[n].label));
           (r.appendChild(s),
             (r._tab = n),
             (r._activate = (function (e) {
@@ -4921,6 +4929,18 @@
     homeRecentHost = host;
     homeRecentKey = null;
   }
+  /* "DESTACADOS" se muestra "Destacados"; las siglas ("TV") quedan igual. */
+  function xTabTitle(label) {
+    return label.length < 3 ? label : label.charAt(0) + label.slice(1).toLowerCase();
+  }
+  var liveHead = null,
+    liveHeadCount = null;
+  function updateLiveHead() {
+    if (!liveHead) return;
+    var total = visibleLiveIndexes().length;
+    liveHead.textContent = liveFavoritesOnly ? "Favoritos" : (Mt && Mt.name) || "Canales";
+    liveHeadCount.textContent = At || !total ? "" : 1 === total ? "1 canal" : total + " canales";
+  }
   function xChannelNumber(index) {
     return index < 10 ? "0" + index : "" + index;
   }
@@ -4999,6 +5019,7 @@
   }
   function Qt(t, currentChannel) {
     renderHomeRecents();
+    updateLiveHead();
     var previousFocus = X.focus,
       previousChannel =
         previousFocus && void 0 !== previousFocus._channel

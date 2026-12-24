@@ -83,7 +83,7 @@ test('recents skip hidden, repeated and missing channels', function () {
 });
 test('the home guide shows channel numbers, fills the screen and keeps the button order', function () {
   assert.match(cut('  function Qt(t, currentChannel) {', '  function Jt() {'), /"row-num"/);
-  assert.match(css.slice(css.indexOf('.live-list {')).split('}')[0], /height: 932px/);
+  assert.match(css.slice(css.indexOf('.live-list {')).split('}')[0], /height: 876px/);
   var fast = cut('var a = e("div", "live-fast")', '(re = e("div", "live-list scrollable"))');
   assert.match(fast, /a\.appendChild\(i\),\s*a\.appendChild\(r\),\s*a\.appendChild\(o\),\s*a\.appendChild\(c\)/);
   assert.equal((fast.match(/focusBelowFast\(\)/g) || []).length, 4);
@@ -125,4 +125,21 @@ test('an unfinished list is not reported as no results', function () {
   var node = { textContent: '' }, box = run({ liveSearchCount: node, At: true }, cut('  function showSearchCount(', '  function openLiveChannelSearch('));
   box.showSearchCount(0); assert.equal(node.textContent, 'Buscando…');
   assert.match(cut('  function hr(t) {', '  var mr = ""'), /At\s*\? "Cargando canales…"/);
+});
+test('the list says which category is open and how many channels it has', function () {
+  var box = run({ liveHead: { textContent: '' }, liveHeadCount: { textContent: '' }, Mt: { name: 'Deportes' }, liveFavoritesOnly: false,
+    At: true, visibleLiveIndexes: function () { return [1, 2, 3]; } }, cut('  function updateLiveHead(', '  function homeLiveTitle('));
+  box.updateLiveHead(); assert.equal(box.liveHead.textContent, 'Deportes'); assert.equal(box.liveHeadCount.textContent, '');
+  box.At = false; box.updateLiveHead(); assert.equal(box.liveHeadCount.textContent, '3 canales');
+  box.liveFavoritesOnly = true; box.visibleLiveIndexes = function () { return [1]; };
+  box.updateLiveHead(); assert.equal(box.liveHead.textContent, 'Favoritos'); assert.equal(box.liveHeadCount.textContent, '1 canal');
+});
+test('the top bar and the guide are styled once and never rely on flex gap', function () {
+  var shared = css.slice(css.indexOf('.home-tabs,\n.home-tabs.is-collapsed {'));
+  assert.ok(shared.length < css.length / 4, 'the shared block is the last one');
+  assert.doesNotMatch(shared, /\bgap:/);
+  ['.home-notify', '.notify-item', '.live-list', '.live-row', '.pcat-grid'].forEach(function (sel) {
+    var found = css.split('\n').filter(function (line) { return line === sel + ' {'; });
+    assert.equal(found.length, 1, sel + ' appears ' + found.length);
+  });
 });
