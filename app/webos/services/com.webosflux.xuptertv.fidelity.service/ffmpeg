@@ -1,0 +1,7 @@
+#!/bin/sh
+# ffmpeg del sistema (Homebrew). No se redistribuye el binario.
+# Instala con: brew install ffmpeg
+for p in /opt/homebrew/bin/ffmpeg /usr/local/bin/ffmpeg; do
+  [ -x "$p" ] && exec "$p" "$@"
+done
+exec ffmpeg "$@"

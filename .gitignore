@@ -1,0 +1,9 @@
+.DS_Store
+cache/
+logs/
+run/
+node_modules/
+*.log
+*.pid
+*.sock
+*.tmp
